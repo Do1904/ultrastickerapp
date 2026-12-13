@@ -52,7 +52,8 @@ export class LoginComponent {
   }
 
   private redirectAfterLogin(): void {
-    const returnUrl = this.route.snapshot.queryParams['returnUrl'] ?? '/';
+    // 戻り先の指定が無ければ地図へ(ログインするのはアプリを使うためなので)
+    const returnUrl = this.route.snapshot.queryParams['returnUrl'] ?? '/map';
     this.router.navigateByUrl(returnUrl);
   }
 

@@ -1,14 +1,14 @@
 <nav class="topbar">
-    <a class="brand" [routerLink]="['/']">
+    <a class="brand" [routerLink]="['/top']">
         <span class="brand-mark">⚽</span>
         <span class="brand-text">Football Sticker Map <b>Japan</b></span>
         <span class="brand-text-short">FSM <b>Japan</b></span>
     </a>
 
     <div class="nav-links">
-        <a [routerLink]="['/']" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Map</a>
+        <a [routerLink]="['/map']" routerLinkActive="active">Map</a>
         <a [routerLink]="['/allStickers']" routerLinkActive="active">Stickers</a>
-        <a [routerLink]="['/about']" routerLinkActive="active">About</a>
+        <a [routerLink]="['/top']" routerLinkActive="active">Top</a>
         <a class="cta" [routerLink]="['/putSticker']">+ 投稿する</a>
 
         <!-- 未ログイン -->

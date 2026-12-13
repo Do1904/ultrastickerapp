@@ -8,6 +8,7 @@ import { fileURLToPath } from 'url';
 import { dirname } from 'path';
 
 import { initFirebaseAdmin } from './src/auth/firebaseAdmin.js';
+import pool from './src/db/connection.js';
 import indexRouter from './src/routes/index.js';
 import usersRouter from './src/routes/users.js';
 import stickersRouter from './src/routes/stickers.js';
@@ -108,6 +109,38 @@ try {
     console.error('   認証が必要なAPIは動作しません。.env を確認してください。');
 }
 
-app.listen(port, () => {
-    console.log(`Server running on port ${port}`);
+// 起動時にDBへ接続できるか確認する。
+// プールは最初のクエリまで接続しないため、これが無いとパスワード違いやMySQL停止に
+// 実際にAPIが500を返すまで気づけない。失敗してもサーバーは起動させる(原因表示のため)。
+async function checkDatabase(): Promise<void> {
+    try {
+        await pool.query('SELECT 1');
+        console.log('✅ Database connected');
+    } catch (error: any) {
+        console.error('⚠️  データベースに接続できません:', error?.code ?? '', error?.message ?? error);
+        if (error?.code === 'ER_ACCESS_DENIED_ERROR') {
+            console.error('   → .env の DB_USER / DB_PASSWORD を確認してください。');
+        } else if (error?.code === 'ECONNREFUSED') {
+            console.error('   → MySQL が起動していません。`brew services start mysql` などで起動してください。');
+        } else if (error?.code === 'ER_BAD_DB_ERROR') {
+            console.error('   → .env の DB_NAME のデータベースが存在しません。');
+        }
+        console.error('   DBを使うAPIはすべて 500 エラーになります。');
+    }
+}
+
+/**
+ * 待ち受けるアドレス。
+ * 既定は 127.0.0.1(このMacからの接続のみ)。カフェなどの共用Wi-Fiで、
+ * 同じネットワークの他人からAPIにアクセスされないようにするため。
+ * 自宅でスマホ実機から接続して試すときだけ、.env に HOST=0.0.0.0 を設定する。
+ */
+const host = process.env.HOST ?? '127.0.0.1';
+
+app.listen(port, host, () => {
+    console.log(`Server running on http://${host}:${port}`);
+    if (host === '0.0.0.0') {
+        console.warn('⚠️  同じネットワーク内の他の端末からも接続できる状態です(HOST=0.0.0.0)。共用Wi-Fiでは使わないでください。');
+    }
+    void checkDatabase();
 });

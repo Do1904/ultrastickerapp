@@ -41,7 +41,7 @@ export class HeaderComponent {
     this.menuOpen.set(false);
     try {
       await this.auth.signOut();
-      this.router.navigate(['/']);
+      this.router.navigate(['/top']);
     } catch (error) {
       console.error('Sign out failed:', error);
     }

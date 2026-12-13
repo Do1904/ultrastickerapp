@@ -10,15 +10,27 @@ import { authGuard } from './guard/auth.guard';
 
 
 export const routeConfig: Routes = [
+  // 初めて来た人にはまずトップページ(アプリの紹介)を見せる
   {
     path: '',
-    component: MapComponent,
-    title: 'Football Sticker Map Japan'
+    redirectTo: 'top',
+    pathMatch: 'full'
   },
   {
-    path: 'about',
+    path: 'top',
     component: TopComponent,
-    title: 'About | Football Sticker Map Japan'
+    title: 'Football Sticker Map Japan'
+  },
+  // 旧URL(/about)のブックマークや共有リンクが切れないようにする
+  {
+    path: 'about',
+    redirectTo: 'top',
+    pathMatch: 'full'
+  },
+  {
+    path: 'map',
+    component: MapComponent,
+    title: 'Map | Football Sticker Map Japan'
   },
   {
     path: 'allStickers',
@@ -46,11 +58,6 @@ export const routeConfig: Routes = [
     component: EditStickerComponent,
     title: 'edit Sticker',
     canActivate: [authGuard]
-  },
-  {
-    path: 'map',
-    redirectTo: '',
-    pathMatch: 'full'
   }
 ];
 

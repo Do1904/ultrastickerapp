@@ -9,7 +9,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import type * as Leaflet from 'leaflet';
 
-import { LocationService, AddressSearchResult } from '../../service/location.service';
+import { LocationService, AddressSearchResult, LocationError } from '../../service/location.service';
 import { MapService } from '../../service/map.service';
 import {
   StatsService,
@@ -301,7 +301,11 @@ export class MapComponent implements AfterViewInit, OnDestroy {
       }).addTo(this.map) as any;
     } catch (error) {
       console.error('Failed to get current location:', error);
-      alert('現在地を取得できませんでした。位置情報の許可を確認してください。');
+      alert(
+        error instanceof LocationError
+          ? error.message
+          : '現在地を取得できませんでした。位置情報の許可を確認してください。'
+      );
     }
   }
 

@@ -2,6 +2,7 @@ import sharp from "sharp";
 import { randomUUID } from "crypto";
 import { mkdir, writeFile } from "fs/promises";
 import path from "path";
+import { isHeic, convertHeicToJpeg } from "./heic.js";
 
 /**
  * アップロード画像の安全な保存処理。
@@ -51,11 +52,22 @@ export async function saveStickerImage(buffer: Buffer): Promise<string> {
     throw new InvalidImageError("ファイルサイズが大きすぎます");
   }
 
+  // HEIC(iPhone写真)は sharp が直接読めないので、先に JPEG へ変換しておく。
+  // 変換後も下の sharp 再エンコードを必ず通すので、EXIF除去などの対策はそのまま効く。
+  let input = buffer;
+  if (isHeic(buffer)) {
+    try {
+      input = await convertHeicToJpeg(buffer);
+    } catch {
+      throw new InvalidImageError("HEIC画像を読み取れませんでした");
+    }
+  }
+
   let pipeline: sharp.Sharp;
   let metadata: sharp.Metadata;
 
   try {
-    pipeline = sharp(buffer, {
+    pipeline = sharp(input, {
       // 壊れた画像や細工された入力を早めに弾く
       failOn: "truncated",
       // 圧縮爆弾(小さなファイルが巨大な画素数に展開される)への上限。

@@ -11,7 +11,7 @@ import type * as Leaflet from 'leaflet';
 import { LatLngLiteral } from 'leaflet';
 
 import { PutstickerService } from '../../service/putsticker.service';
-import { LocationService } from '../../service/location.service';
+import { LocationService, LocationError } from '../../service/location.service';
 import { DraftService, StickerDraft } from '../../service/draft.service';
 import { clubsOfLeague, leaguesOfCountry, selectableCountries } from '../../util/club-cascade';
 import { Club, League } from '../../model/football';
@@ -190,7 +190,9 @@ export class StickerFormComponent implements AfterViewInit, OnDestroy {
       await this.setCoordinate(coordinate, 'geolocation');
     } catch (error) {
       console.error('Failed to get current location:', error);
-      alert('現在地を取得できませんでした。地図をクリックして位置を指定してください。');
+      const reason =
+        error instanceof LocationError ? error.message : '現在地を取得できませんでした。';
+      alert(`${reason}\n\n地図をクリックして位置を指定することもできます。`);
     }
   }
 
@@ -355,7 +357,7 @@ export class StickerFormComponent implements AfterViewInit, OnDestroy {
       }
 
       alert('ステッカーを投稿しました!');
-      this.router.navigate(['/']);
+      this.router.navigate(['/map']);
     } catch (error) {
       console.error('There was an error!', error);
       alert(`投稿に失敗しました: ${this.describeError(error)}\n\n下書きに保存しておくこともできます。`);

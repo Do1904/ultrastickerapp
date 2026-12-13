@@ -18,7 +18,8 @@ ultrastickerapp/
 
 ```bash
 cd ultrasticker
-cp .env.example .env   # DB接続情報を設定
+cp -n .env.example .env   # 初回のみ。-n で既存の .env を上書きしない
+# .env に DB接続情報と Firebase Admin の3項目を設定(docs/AUTH_SETUP.md 参照)
 yarn install
 yarn dev               # http://localhost:3000
 ```
@@ -73,7 +74,7 @@ yarn start             # http://localhost:4200
 - クラブ/リーグ/国マスタはフロントエンド `myNewApp/src/app/const/club.ts` に定義
 - Exif GPS抽出 (`util/exif-gps.ts`) とヒートマップ (`util/heat-layer.ts`) は依存パッケージなしの自前実装
 - DB接続情報は `ultrasticker/.env` で管理(gitignore済み)
-- 認証は未実装(userId=1固定)。将来の認証導入時は `putSticker.ts` / `cheers.ts` / `comments.ts` のTODOを置換
+- 認証は Firebase Authentication。バックエンドは `src/middleware/auth.ts` でIDトークンを検証し、`users.firebase_uid` で自前DBのユーザーに対応付ける(セットアップは `docs/AUTH_SETUP.md`)
 
 ## 将来の拡張ポイント
 

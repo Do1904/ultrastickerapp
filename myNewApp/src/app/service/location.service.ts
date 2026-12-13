@@ -8,15 +8,37 @@ export interface AddressSearchResult {
   longitude: number;
 }
 
+/**
+ * 現在地の取得に失敗したときのエラー。
+ * message はそのまま利用者に見せられる日本語にしてある。
+ */
+export class LocationError extends Error {
+  constructor(message: string, readonly reason: 'insecure' | 'unsupported' | 'denied' | 'unavailable' | 'timeout') {
+    super(message);
+    this.name = 'LocationError';
+  }
+}
+
 @Injectable({
   providedIn: 'root',
 })
 export class LocationService {
   constructor() {}
 
+  /**
+   * 現在地を取得する。
+   * 以前は timeout を指定していなかったため、位置が取れない環境では
+   * いつまでも応答が返らず「ボタンを押しても何も起きない」状態になっていた。
+   */
   async getCurrentLocation(): Promise<LatLngLiteral> {
-    if (!navigator.geolocation) {
-      throw new Error('Geolocation is not supported by this browser.');
+    if (typeof window !== 'undefined' && !window.isSecureContext) {
+      throw new LocationError(
+        '位置情報は https または localhost で開いたページでのみ使えます。',
+        'insecure'
+      );
+    }
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      throw new LocationError('このブラウザは位置情報の取得に対応していません。', 'unsupported');
     }
 
     return new Promise((resolve, reject) => {
@@ -27,9 +49,37 @@ export class LocationService {
             lng: coords.longitude,
           });
         },
-        (error) => reject(error)
+        (error) => reject(this.toLocationError(error)),
+        {
+          enableHighAccuracy: true, // 街中のステッカーの位置なので精度を優先
+          timeout: 15000, // 15秒で諦める(指定しないと無期限に待ち続ける)
+          maximumAge: 60000, // 1分以内に取得した位置があれば再利用する
+        }
       );
     });
+  }
+
+  private toLocationError(error: GeolocationPositionError): LocationError {
+    switch (error.code) {
+      case error.PERMISSION_DENIED:
+        return new LocationError(
+          '位置情報の利用が許可されていません。\n' +
+            '・ブラウザ: アドレスバー左端のアイコン → 位置情報を「許可」\n' +
+            '・Mac: システム設定 → プライバシーとセキュリティ → 位置情報サービス で、使っているブラウザをオン',
+          'denied'
+        );
+      case error.POSITION_UNAVAILABLE:
+        return new LocationError(
+          '現在地を特定できませんでした。Wi-Fi がオンになっているか確認してください(Mac は周囲の Wi-Fi から位置を推定します)。',
+          'unavailable'
+        );
+      case error.TIMEOUT:
+      default:
+        return new LocationError(
+          '現在地の取得に時間がかかりすぎました。電波の良い場所でもう一度お試しください。',
+          'timeout'
+        );
+    }
   }
 
   /** 逆ジオコーディング(座標 → 住所) */

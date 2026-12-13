@@ -5,7 +5,7 @@ import { HeaderComponent } from '../header/header.component';
 import { FooterComponent } from '../footer/footer.component';
 
 /** フッターを表示しないルート(全画面レイアウトのページ) */
-const FULLSCREEN_ROUTES = ['/'];
+const FULLSCREEN_ROUTES = ['/map'];
 
 @Component({
   selector: 'app-root',
@@ -16,7 +16,7 @@ const FULLSCREEN_ROUTES = ['/'];
 })
 export class AppComponent {
   title = 'Football Sticker Map Japan';
-  showFooter = false; // 初期ルートは地図(/)なので非表示から開始
+  showFooter = true; // 初期ルートはトップ(/ → /top)なので表示から開始
 
   constructor(router: Router) {
     router.events
