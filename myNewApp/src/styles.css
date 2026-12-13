@@ -17,3 +17,21 @@ body {
     /* ボックスモデルを統一 */
     background-color: #f5f2ef;
 }
+
+/*
+ * 地図右下の出典表示。地理院タイルは元データの出典(英文)の併記が必要で長くなるため、
+ * 文字を小さくし、地図の幅の半分程度に収めて折り返す。
+ * Leaflet が生成する要素なので、コンポーネントではなく全体のスタイルで指定する。
+ */
+.leaflet-control-attribution {
+    font-size: 9px;
+    line-height: 1.35;
+    max-width: 55%;
+    white-space: normal;
+}
+
+@media (max-width: 600px) {
+    .leaflet-control-attribution {
+        max-width: 80%;
+    }
+}

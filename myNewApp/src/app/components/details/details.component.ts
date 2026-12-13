@@ -15,6 +15,7 @@ import { clubMap, leagueMap, countryMap } from '../../const/clubMaps';
 import { createColoredFlagSvg } from '../../const/flag';
 import { AuthService } from '../../service/auth.service';
 import { RouterModule } from '@angular/router';
+import { addBaseLayers } from '../../util/base-layers';
 import type * as Leaflet from 'leaflet';
 
 
@@ -307,10 +308,8 @@ export class DetailsComponent implements OnInit, OnDestroy {
       scrollWheelZoom: false,
     }).setView([lat, lng], 15);
 
-    L.tileLayer('https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', {
-      attribution:
-        '<a href="https://www.openstreetmap.org/copyright" target="_blank">©OpenStreetMap</a> contributors',
-    }).addTo(this.locationMap);
+    // 「どこに貼られていたか」を見せる地図なので、地名が読みやすい「標準」から始める
+    await addBaseLayers(L, this.locationMap, { initial: 'liberty', switcher: 'topright' });
 
     new L.Control.Zoom({ position: 'bottomright' }).addTo(this.locationMap);
 

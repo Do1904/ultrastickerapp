@@ -24,6 +24,7 @@ import { createHeatLayer } from '../../util/heat-layer';
 import { clubsOfLeague, leaguesOfCountry, selectableCountries } from '../../util/club-cascade';
 import { clubMap, leagueMap, countryMap } from '../../const/clubMaps';
 import { Club, League } from '../../model/football';
+import { addBaseLayers } from '../../util/base-layers';
 
 type LayerMode = 'markers' | 'heat' | 'territory';
 
@@ -123,22 +124,28 @@ export class MapComponent implements AfterViewInit, OnDestroy {
       this.rightPanelOpen = false;
     }
 
+    // ピンのデータは地図ライブラリと無関係なので、ライブラリの読み込みと同時に取りに行く
+    // (以前は地図を作り終えてから取得を始めていたため、その分ピンの表示が遅れていた)
+    const pinsRequest = this.mapService.getAllPins(this.currentFilter).catch((error) => {
+      console.error('Error loading pins:', error);
+      return [] as Pin[];
+    });
+
     const L = await import('leaflet');
     this.L = L;
 
     this.map = L.map('map', { zoomControl: false }).setView(JAPAN_CENTER, JAPAN_ZOOM);
 
-    L.tileLayer('https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', {
-      attribution:
-        '<a href="https://www.openstreetmap.org/copyright" target="_blank">©OpenStreetMap</a> contributors, Tiles: <a href="http://map.hotosm.org/" target="_blank">©HOT</a>',
-    }).addTo(this.map);
+    // ヒートマップや勢力図の色が一番見やすい「シンプル(Positron)」から始める。
+    // 右側はパネル・現在地ボタン・ズームで埋まっているので、背景の切り替えは左下に置く
+    await addBaseLayers(L, this.map, { initial: 'positron', switcher: 'bottomleft' });
 
     new L.Control.Zoom({ position: 'bottomright' }).addTo(this.map);
 
     this.map.on('click', this.onMapClick.bind(this));
     this.map.on('moveend', () => this.scheduleRankingUpdate());
 
-    await this.reloadPins();
+    await this.reloadPins(pinsRequest);
     this.scheduleRankingUpdate();
     this.loadStats();
   }
@@ -194,9 +201,10 @@ export class MapComponent implements AfterViewInit, OnDestroy {
 
   // ================= ピン表示 =================
 
-  private async reloadPins(): Promise<void> {
+  /** @param prefetched 先に取得を始めておいたリクエスト(初回表示用)。無ければここで取得する */
+  private async reloadPins(prefetched?: Promise<Pin[]>): Promise<void> {
     try {
-      this.pins = await this.mapService.getAllPins(this.currentFilter);
+      this.pins = await (prefetched ?? this.mapService.getAllPins(this.currentFilter));
     } catch (error) {
       console.error('Error loading pins:', error);
       this.pins = [];

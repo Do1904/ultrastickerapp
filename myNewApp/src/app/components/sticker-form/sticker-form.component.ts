@@ -17,6 +17,7 @@ import { clubsOfLeague, leaguesOfCountry, selectableCountries } from '../../util
 import { Club, League } from '../../model/football';
 import { AddressDetail } from '../../model/address';
 import { extractGpsFromImage } from '../../util/exif-gps';
+import { addBaseLayers } from '../../util/base-layers';
 import { clubMap } from '../../const/clubMaps';
 
 type LocationSource = 'none' | 'exif' | 'geolocation' | 'map';
@@ -109,9 +110,9 @@ export class StickerFormComponent implements AfterViewInit, OnDestroy {
     const center: [number, number] = hasInitial ? [lat, lng] : [35.681236, 139.767125];
 
     this.map = L.map('pick-map', { zoomControl: true }).setView(center, hasInitial ? 16 : 11);
-    L.tileLayer('https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', {
-      attribution: '©OpenStreetMap contributors',
-    }).addTo(this.map);
+    // 場所を探す画面なので、道路や地名が読みやすい「標準」から始める。
+    // 写真に切り替えると、ステッカーが貼られた場所を見つけやすい
+    await addBaseLayers(L, this.map, { initial: 'liberty', switcher: 'topright' });
 
     this.map.on('click', (e: Leaflet.LeafletMouseEvent) => {
       this.setCoordinate({ lat: e.latlng.lat, lng: e.latlng.lng }, 'map');
