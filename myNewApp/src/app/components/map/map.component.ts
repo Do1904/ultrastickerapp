@@ -19,7 +19,7 @@ import {
 } from '../../service/stats.service';
 import { Pin, PinFilter } from '../../model/pin';
 import { MarkerDetailPanelComponent } from './marker-detail-panel/marker-detail-panel.component';
-import { createColoredFlagSvg } from '../../const/flag';
+import { stickerPinIcon } from '../../util/marker-icon';
 import { createHeatLayer } from '../../util/heat-layer';
 import { clubsOfLeague, leaguesOfCountry, selectableCountries } from '../../util/club-cascade';
 import { clubMap, leagueMap, countryMap } from '../../const/clubMaps';
@@ -214,22 +214,9 @@ export class MapComponent implements AfterViewInit, OnDestroy {
     }
   }
 
-  /** クラブごとにアイコンを使い回す(ピンごとのSVG再生成を避ける) */
-  private iconCache = new Map<number, Leaflet.Icon>();
-
+  /** クラブのマーカー(ステッカー+画びょう)。クラブごとに使い回される */
   private iconForClub(club: Pin['club']): Leaflet.Icon {
-    const cached = this.iconCache.get(club.clubId);
-    if (cached) return cached;
-
-    const svg = createColoredFlagSvg(club.color1, club.color2);
-    const icon = this.L.icon({
-      iconUrl: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg),
-      iconSize: [50, 50],
-      iconAnchor: [25, 40],
-      popupAnchor: [0, -25],
-    });
-    this.iconCache.set(club.clubId, icon);
-    return icon;
+    return stickerPinIcon(this.L, club.clubId, { color1: club.color1, color2: club.color2 });
   }
 
   private renderMarkers(): void {

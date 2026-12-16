@@ -12,7 +12,7 @@ import { User } from '../../model/user';
 import { CommentService } from '../../service/comments.service';
 import { Comment } from '../../model/comment';
 import { clubMap, leagueMap, countryMap } from '../../const/clubMaps';
-import { createColoredFlagSvg } from '../../const/flag';
+import { stickerPinIcon } from '../../util/marker-icon';
 import { AuthService } from '../../service/auth.service';
 import { RouterModule } from '@angular/router';
 import { addBaseLayers } from '../../util/base-layers';
@@ -313,14 +313,7 @@ export class DetailsComponent implements OnInit, OnDestroy {
 
     new L.Control.Zoom({ position: 'bottomright' }).addTo(this.locationMap);
 
-    const club = this.stickerDetail ? clubMap.get(this.stickerDetail.clubId) : undefined;
-    const svg = createColoredFlagSvg(club?.color1 ?? '#333333', club?.color2 ?? '#111111');
-    const icon = L.icon({
-      iconUrl: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg),
-      iconSize: [40, 40],
-      iconAnchor: [20, 32],
-    });
-
+    const icon = stickerPinIcon(L, this.stickerDetail!.clubId);
     L.marker([lat, lng], { icon }).addTo(this.locationMap);
   }
 }
