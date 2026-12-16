@@ -166,4 +166,21 @@
     <!-- 投稿詳細パネル -->
     <app-marker-detail-panel *ngIf="showPanel" [data]="selectedPin" (closed)="closeDetail()"
         class="marker-panel"></app-marker-detail-panel>
+
+    <!-- 投稿: ピンが無いときは「ここに投稿」ボタン、置いたあとは操作バー -->
+    <ng-container *ngIf="!showPanel">
+        <button class="post-cta" *ngIf="!draftLatLng" (click)="placeDraftPinAtCenter()">
+            <mat-icon class="post-cta-icon">add_location_alt</mat-icon>
+            <span class="post-cta-text">
+                <b>ここに投稿</b>
+                <small>地図の長押し・右クリックでも置けます</small>
+            </span>
+        </button>
+
+        <div class="post-actions" *ngIf="draftLatLng" role="group" aria-label="投稿する場所の確認">
+            <p class="post-actions-hint">ピンはドラッグで動かせます</p>
+            <button class="post-go" (click)="postAtDraft()">この場所に投稿する</button>
+            <button class="post-cancel" (click)="cancelDraft()" aria-label="取り消す">×</button>
+        </div>
+    </ng-container>
 </div>

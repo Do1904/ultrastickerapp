@@ -1,7 +1,7 @@
 <div class="panel-content">
     <button class="close-button" (click)="close()" aria-label="閉じる">✕</button>
 
-    <div *ngIf="data?.id !== -1; else newStickerCoordinate" id="stickerlink">
+    <div id="stickerlink">
         <a [routerLink]="['/details', data?.id]">
             <div class="sticker sticker-3">
                 <div class="sticker-container">
@@ -31,29 +31,4 @@
 
         <a [routerLink]="['/details', data?.id]" class="detail-link">詳細ページへ →</a>
     </div>
-
-    <ng-template #newStickerCoordinate>
-        <!-- ステッカーを新規追加したい時に表示される内容 -->
-        <h3>ステッカー新規登録</h3>
-        <p style="font-size: small;">{{ this.currentAddress }}</p>
-        <div class="sticker sticker-new">
-            <div class="sticker-container">
-                <div class="sticker-wrapper">
-                    <div class="sticker-clip">
-                        <div class="sticker-front">
-                            <div class="sticker-new-front"><b>ADD</b></div>
-                        </div>
-                        <div class=" sticker-back">
-                            <div class="sticker-new-back"><b>ADD</b></div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <a [routerLink]="['/putSticker']" [queryParams]="{ lat: coodinate.lat, lng: coodinate.lng }">
-            <header class="brand-name">
-                <h1>put new one!</h1>
-            </header>
-        </a>
-    </ng-template>
 </div>

@@ -18,6 +18,7 @@ import { Club, League } from '../../model/football';
 import { AddressDetail } from '../../model/address';
 import { extractGpsFromImage } from '../../util/exif-gps';
 import { addBaseLayers } from '../../util/base-layers';
+import { draftPinIcon } from '../../util/marker-icon';
 import { clubMap } from '../../const/clubMaps';
 
 type LocationSource = 'none' | 'exif' | 'geolocation' | 'map';
@@ -164,7 +165,12 @@ export class StickerFormComponent implements AfterViewInit, OnDestroy {
       if (this.pickMarker) {
         this.pickMarker.setLatLng(coordinate);
       } else {
-        this.pickMarker = this.L.marker(coordinate, { draggable: true }).addTo(this.map);
+        // 地図ページの「ここに投稿」と同じ投稿用ピン(黒+プラス)。針の先端が投稿位置を指す
+        this.pickMarker = this.L.marker(coordinate, {
+          draggable: true,
+          icon: draftPinIcon(this.L),
+          title: 'ドラッグで位置を調整できます',
+        }).addTo(this.map);
         this.pickMarker.on('dragend', () => {
           const pos = this.pickMarker!.getLatLng();
           this.setCoordinate({ lat: pos.lat, lng: pos.lng }, 'map');

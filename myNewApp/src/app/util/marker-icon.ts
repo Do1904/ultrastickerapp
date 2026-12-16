@@ -170,6 +170,41 @@ export function stickerPinSvg(color1: string, color2: string, countryId?: number
   );
 }
 
+/**
+ * 投稿用ピン(地図上で「ここに投稿」する位置を示す)。
+ * クラブのピンと同じ形・大きさで、黒地に白いプラス。ヘッダーの「+ 投稿する」と同じ黒にして、
+ * 「投稿のための仮のピン」だと分かるようにしている。
+ */
+export function draftPinSvg(): string {
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}" viewBox="0 0 ${WIDTH} ${HEIGHT}">` +
+    `<g transform="translate(0,1)">` +
+    `<ellipse cx="20" cy="50.2" rx="3.2" ry="1.4" fill="#000" fill-opacity="0.38"/>` +
+    `<line x1="20" y1="33" x2="20" y2="50" stroke="#000" stroke-opacity="0.45" stroke-width="3.6" stroke-linecap="round"/>` +
+    `<line x1="20" y1="33" x2="20" y2="50" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"/>` +
+    `<line x1="20" y1="33" x2="20" y2="50" stroke="#7B8088" stroke-width="1.2" stroke-linecap="round"/>` +
+    `<circle cx="20" cy="18" r="17.2" ${OUTLINE}/>` +
+    `<circle cx="20" cy="18" r="16.4" fill="#FFFFFF"/>` +
+    `<circle cx="20" cy="18" r="13" fill="#111114"/>` +
+    `<path d="M20 11.5V24.5M13.5 18H26.5" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>` +
+    `</g>` +
+    `</svg>`
+  );
+}
+
+let draftIcon: Leaflet.Icon | null = null;
+
+export function draftPinIcon(L: typeof Leaflet): Leaflet.Icon {
+  if (!draftIcon) {
+    draftIcon = L.icon({
+      iconUrl: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(draftPinSvg()),
+      iconSize: [WIDTH, HEIGHT],
+      iconAnchor: ANCHOR,
+    });
+  }
+  return draftIcon;
+}
+
 /** clubId → 所属リーグの国(countryId) */
 function countryIdOfClub(clubId: number): number | undefined {
   const club = clubMap.get(clubId);

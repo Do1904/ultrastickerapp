@@ -19,7 +19,8 @@ import {
 } from '../../service/stats.service';
 import { Pin, PinFilter } from '../../model/pin';
 import { MarkerDetailPanelComponent } from './marker-detail-panel/marker-detail-panel.component';
-import { stickerPinIcon } from '../../util/marker-icon';
+import { stickerPinIcon, draftPinIcon } from '../../util/marker-icon';
+import { Router } from '@angular/router';
 import { createHeatLayer } from '../../util/heat-layer';
 import { clubsOfLeague, leaguesOfCountry, selectableCountries } from '../../util/club-cascade';
 import { clubMap, leagueMap, countryMap } from '../../const/clubMaps';
@@ -108,11 +109,17 @@ export class MapComponent implements AfterViewInit, OnDestroy {
   private rankingTimer: any = null;
   private geojsonCache: any = null;
 
+  // ---- 投稿用ピン ----
+  /** 置かれている投稿用ピンの位置。null なら置かれていない */
+  public draftLatLng: { lat: number; lng: number } | null = null;
+  private draftMarker: Leaflet.Marker | null = null;
+
   constructor(
     private http: HttpClient,
     private locationService: LocationService,
     private mapService: MapService,
-    private statsService: StatsService
+    private statsService: StatsService,
+    private router: Router
   ) {}
 
   async ngAfterViewInit(): Promise<void> {
@@ -142,7 +149,11 @@ export class MapComponent implements AfterViewInit, OnDestroy {
 
     new L.Control.Zoom({ position: 'bottomright' }).addTo(this.map);
 
-    this.map.on('click', this.onMapClick.bind(this));
+    // 何もない場所のクリック: 開いている詳細パネルを閉じるだけ。
+    // (以前は新規投稿パネルを開いていたが、地図を触るたびに開いて邪魔だったため廃止)
+    this.map.on('click', () => this.closeDetail());
+    // 長押し(スマホ)・右クリック(パソコン): その場所に投稿用ピンを置く
+    this.map.on('contextmenu', (e: Leaflet.LeafletMouseEvent) => this.placeDraftPin(e.latlng));
     this.map.on('moveend', () => this.scheduleRankingUpdate());
 
     await this.reloadPins(pinsRequest);
@@ -246,21 +257,50 @@ export class MapComponent implements AfterViewInit, OnDestroy {
     this.selectedPin = null;
   }
 
-  onMapClick(event: Leaflet.LeafletMouseEvent): void {
-    // 空き地クリック → 新規投稿導線
-    const pin: Pin = {
-      latitude: event.latlng.lat,
-      longitude: event.latlng.lng,
-      club: { clubId: 0, clubName: 'Unknown', color1: '#000000', color2: '#000000' },
-      league: { leagueId: 0, leagueName: 'Unknown' },
-      country: '',
-      isClean: true,
-      sticker: '',
-      // 新規投稿導線のプレースホルダー。実際の投稿者はサーバーが決める。
-      userId: 0,
-      id: -1,
-    };
-    this.showMarkerDetail(pin);
+  // ================= 投稿用ピン =================
+
+  /** 「ここに投稿」ボタン: 今見えている地図の中央にピンを置く */
+  placeDraftPinAtCenter(): void {
+    if (!this.map) return;
+    this.placeDraftPin(this.map.getCenter());
+  }
+
+  /** 投稿用ピンを置く(すでに置かれていれば移動する)。ピンはドラッグで調整できる */
+  private placeDraftPin(latlng: Leaflet.LatLng): void {
+    this.closeDetail();
+
+    if (this.draftMarker) {
+      this.draftMarker.setLatLng(latlng);
+    } else {
+      this.draftMarker = this.L.marker(latlng, {
+        icon: draftPinIcon(this.L),
+        draggable: true,
+        zIndexOffset: 1000, // クラブのピンより手前に表示する
+        title: 'ドラッグで位置を調整できます',
+      }).addTo(this.map);
+
+      this.draftMarker.on('dragend', () => {
+        const p = this.draftMarker!.getLatLng();
+        this.draftLatLng = { lat: p.lat, lng: p.lng };
+      });
+    }
+
+    this.draftLatLng = { lat: latlng.lat, lng: latlng.lng };
+  }
+
+  cancelDraft(): void {
+    this.draftMarker?.remove();
+    this.draftMarker = null;
+    this.draftLatLng = null;
+  }
+
+  /** 投稿用ピンの位置を持って投稿画面へ。住所の取得は投稿画面側で行う */
+  postAtDraft(): void {
+    if (!this.draftLatLng) return;
+    const { lat, lng } = this.draftLatLng;
+    this.router.navigate(['/putSticker'], {
+      queryParams: { lat: lat.toFixed(6), lng: lng.toFixed(6) },
+    });
   }
 
   // ================= 地域検索 =================
