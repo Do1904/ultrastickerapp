@@ -176,6 +176,21 @@ export function stickerPinSvg(color1: string, color2: string, countryId?: number
  * 「投稿のための仮のピン」だと分かるようにしている。
  */
 export function draftPinSvg(): string {
+  return plainPinSvg(
+    `<path d="M20 11.5V24.5M13.5 18H26.5" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>`
+  );
+}
+
+/**
+ * 地名検索の結果を示すピン。投稿用ピンと同じ形で、中は黒丸だけ。
+ * 投稿用ピンと区別しやすいよう、8割の大きさで表示する(searchPinIcon)。
+ */
+export function searchPinSvg(): string {
+  return plainPinSvg('');
+}
+
+/** 黒い丸のステッカー + 針(投稿用ピン・検索結果ピンの共通部分)。inner は黒丸の上に重ねる図形 */
+function plainPinSvg(inner: string): string {
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}" viewBox="0 0 ${WIDTH} ${HEIGHT}">` +
     `<g transform="translate(0,1)">` +
@@ -186,7 +201,7 @@ export function draftPinSvg(): string {
     `<circle cx="20" cy="18" r="17.2" ${OUTLINE}/>` +
     `<circle cx="20" cy="18" r="16.4" fill="#FFFFFF"/>` +
     `<circle cx="20" cy="18" r="13" fill="#111114"/>` +
-    `<path d="M20 11.5V24.5M13.5 18H26.5" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>` +
+    inner +
     `</g>` +
     `</svg>`
   );
@@ -203,6 +218,24 @@ export function draftPinIcon(L: typeof Leaflet): Leaflet.Icon {
     });
   }
   return draftIcon;
+}
+
+/** 検索結果ピンの表示倍率(投稿用ピンより小さくして区別する) */
+const SEARCH_PIN_SCALE = 0.8;
+
+let searchIcon: Leaflet.Icon | null = null;
+
+export function searchPinIcon(L: typeof Leaflet): Leaflet.Icon {
+  if (!searchIcon) {
+    searchIcon = L.icon({
+      iconUrl: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(searchPinSvg()),
+      iconSize: [WIDTH * SEARCH_PIN_SCALE, HEIGHT * SEARCH_PIN_SCALE],
+      // 縮小しても針の先端が検索した地点を指すよう、位置も同じ倍率で縮める
+      iconAnchor: [ANCHOR[0] * SEARCH_PIN_SCALE, ANCHOR[1] * SEARCH_PIN_SCALE],
+      popupAnchor: [0, -HEIGHT * SEARCH_PIN_SCALE + 4],
+    });
+  }
+  return searchIcon;
 }
 
 /** clubId → 所属リーグの国(countryId) */

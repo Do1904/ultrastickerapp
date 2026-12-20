@@ -19,7 +19,7 @@ import {
 } from '../../service/stats.service';
 import { Pin, PinFilter } from '../../model/pin';
 import { MarkerDetailPanelComponent } from './marker-detail-panel/marker-detail-panel.component';
-import { stickerPinIcon, draftPinIcon } from '../../util/marker-icon';
+import { stickerPinIcon, draftPinIcon, searchPinIcon } from '../../util/marker-icon';
 import { Router } from '@angular/router';
 import { createHeatLayer } from '../../util/heat-layer';
 import { clubsOfLeague, leaguesOfCountry, selectableCountries } from '../../util/club-cascade';
@@ -59,6 +59,7 @@ export class MapComponent implements AfterViewInit, OnDestroy {
   private territoryLayer: Leaflet.LayerGroup | null = null;
   private prefectureLayer: Leaflet.GeoJSON | null = null;
   private searchMarker: Leaflet.Marker | null = null;
+  private locationMarker: Leaflet.CircleMarker | null = null;
 
   // ---- 状態 ----
   public pins: Pin[] = [];
@@ -68,9 +69,14 @@ export class MapComponent implements AfterViewInit, OnDestroy {
   public layerMode: LayerMode = 'markers';
   public showPrefectures = false;
 
-  // ---- パネル開閉(モバイルでは初期折りたたみ) ----
-  public leftPanelOpen = true;
-  public rightPanelOpen = true;
+  // ---- パネル開閉 ----
+  // 地図を広く見せるため、最初は両方閉じる。
+  // パソコンでは、最後に開いていたパネルを覚えておき、次回もその状態で始める。
+  public leftPanelOpen = false;
+  public rightPanelOpen = false;
+
+  /** 統計(クラブ別・都道府県別)を読み込み済みか。右パネルを初めて開いたときに読む */
+  private statsLoaded = false;
 
   /** 狭い画面では左右パネルを同時に開かない(重なって地図が見えなくなるため) */
   private get isNarrowScreen(): boolean {
@@ -80,11 +86,55 @@ export class MapComponent implements AfterViewInit, OnDestroy {
   openLeftPanel(): void {
     this.leftPanelOpen = true;
     if (this.isNarrowScreen) this.rightPanelOpen = false;
+    this.savePanelState();
+  }
+
+  closeLeftPanel(): void {
+    this.leftPanelOpen = false;
+    this.savePanelState();
   }
 
   openRightPanel(): void {
     this.rightPanelOpen = true;
     if (this.isNarrowScreen) this.leftPanelOpen = false;
+    this.savePanelState();
+    // 閉じている間はランキングを更新していないので、開いた時点の表示範囲で取り直す
+    this.scheduleRankingUpdate();
+    this.ensureStatsLoaded();
+  }
+
+  closeRightPanel(): void {
+    this.rightPanelOpen = false;
+    this.savePanelState();
+  }
+
+  private static readonly PANEL_STATE_KEY = 'fsmj.mapPanels';
+
+  /** パネルの開閉状態を保存する(保存できない環境では何もしない) */
+  private savePanelState(): void {
+    if (this.isNarrowScreen) return; // スマホでは毎回閉じた状態から始めるので保存しない
+    try {
+      localStorage.setItem(
+        MapComponent.PANEL_STATE_KEY,
+        JSON.stringify({ left: this.leftPanelOpen, right: this.rightPanelOpen })
+      );
+    } catch {
+      // プライベートブラウズなどで保存できなくても、動作には影響させない
+    }
+  }
+
+  /** 保存されたパネルの開閉状態を戻す。スマホでは地図を優先し、常に閉じた状態から始める */
+  private restorePanelState(): void {
+    if (typeof window === 'undefined' || this.isNarrowScreen) return;
+    try {
+      const saved = JSON.parse(localStorage.getItem(MapComponent.PANEL_STATE_KEY) ?? 'null');
+      if (saved && typeof saved === 'object') {
+        this.leftPanelOpen = saved.left === true;
+        this.rightPanelOpen = saved.right === true;
+      }
+    } catch {
+      // 壊れた値が入っていても、閉じた状態で始めるだけ
+    }
   }
 
   // ---- フィルター ----
@@ -125,11 +175,8 @@ export class MapComponent implements AfterViewInit, OnDestroy {
   async ngAfterViewInit(): Promise<void> {
     if (typeof window === 'undefined') return;
 
-    // 小さい画面では地図を広く使えるよう、パネルは折りたたんだ状態から始める
-    if (window.innerWidth <= 800) {
-      this.leftPanelOpen = false;
-      this.rightPanelOpen = false;
-    }
+    // パネルは閉じた状態から始め、パソコンでは前回の開閉状態を戻す
+    this.restorePanelState();
 
     // ピンのデータは地図ライブラリと無関係なので、ライブラリの読み込みと同時に取りに行く
     // (以前は地図を作り終えてから取得を始めていたため、その分ピンの表示が遅れていた)
@@ -154,11 +201,17 @@ export class MapComponent implements AfterViewInit, OnDestroy {
     this.map.on('click', () => this.closeDetail());
     // 長押し(スマホ)・右クリック(パソコン): その場所に投稿用ピンを置く
     this.map.on('contextmenu', (e: Leaflet.LeafletMouseEvent) => this.placeDraftPin(e.latlng));
-    this.map.on('moveend', () => this.scheduleRankingUpdate());
+    // ランキングは右パネルを開いているときだけ更新する(見えていないのに問い合わせない)
+    this.map.on('moveend', () => {
+      if (this.rightPanelOpen) this.scheduleRankingUpdate();
+    });
 
     await this.reloadPins(pinsRequest);
-    this.scheduleRankingUpdate();
-    this.loadStats();
+
+    if (this.rightPanelOpen) {
+      this.scheduleRankingUpdate();
+      this.ensureStatsLoaded();
+    }
   }
 
   ngOnDestroy(): void {
@@ -327,13 +380,14 @@ export class MapComponent implements AfterViewInit, OnDestroy {
       const location = await this.locationService.getCurrentLocation();
       this.map.flyTo([location.lat, location.lng], 15);
 
-      if (this.searchMarker) this.searchMarker.remove();
-      this.searchMarker = this.L.circleMarker([location.lat, location.lng], {
+      // 現在地の青い丸は、検索結果のピンとは別に持つ(以前は同じ変数で、片方を出すともう片方が消えていた)
+      if (this.locationMarker) this.locationMarker.remove();
+      this.locationMarker = this.L.circleMarker([location.lat, location.lng], {
         radius: 8,
         color: '#1a73e8',
         fillColor: '#1a73e8',
         fillOpacity: 0.7,
-      }).addTo(this.map) as any;
+      }).addTo(this.map);
     } catch (error) {
       console.error('Failed to get current location:', error);
       alert(
@@ -348,11 +402,27 @@ export class MapComponent implements AfterViewInit, OnDestroy {
     this.map.flyTo([result.latitude, result.longitude], 14);
 
     if (this.searchMarker) this.searchMarker.remove();
-    this.searchMarker = this.L.marker([result.latitude, result.longitude])
+    this.searchMarker = this.L.marker([result.latitude, result.longitude], {
+      icon: searchPinIcon(this.L),
+      title: result.displayName,
+    })
       .addTo(this.map)
       .bindPopup(result.displayName);
 
     this.searchResults = [];
+  }
+
+  /** 検索欄の「×」を出すか(入力中の文字か、検索結果のピンがあるとき) */
+  get canClearSearch(): boolean {
+    return this.searchQuery.length > 0 || this.searchMarker !== null;
+  }
+
+  /** 検索欄の「×」: 入力・候補一覧・検索結果のピンをまとめて消す */
+  clearSearch(): void {
+    this.searchQuery = '';
+    this.searchResults = [];
+    this.searchMarker?.remove();
+    this.searchMarker = null;
   }
 
   // ================= レイヤー切替 =================
@@ -506,6 +576,13 @@ export class MapComponent implements AfterViewInit, OnDestroy {
     }
   }
 
+  /** 右パネルの統計(クラブ別・都道府県別)を、まだなら読み込む */
+  private ensureStatsLoaded(): void {
+    if (this.statsLoaded) return;
+    this.statsLoaded = true;
+    this.loadStats();
+  }
+
   private async loadStats(): Promise<void> {
     try {
       [this.clubStats, this.prefectureStats] = await Promise.all([
@@ -514,6 +591,7 @@ export class MapComponent implements AfterViewInit, OnDestroy {
       ]);
     } catch (error) {
       console.error('Error loading stats:', error);
+      this.statsLoaded = false; // 次に右パネルを開いたときに再試行する
     }
   }
 
