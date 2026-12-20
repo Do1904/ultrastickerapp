@@ -32,7 +32,7 @@ body {
     transition: stroke-dashoffset 0.3s ease-out, stroke-opacity 0.3s ease-in;
 }
 
-/* まとめた丸の内訳の吹き出し(map.component.ts の showClusterTooltip) */
+/* 地図の吹き出し: まとめた丸の内訳・ピンの概要(map.component.ts の showClusterTooltip / showPinTooltip) */
 .cluster-tooltip {
     padding: 8px 10px;
     border-radius: 8px;
@@ -72,6 +72,13 @@ body {
 .cluster-tooltip-count {
     font-variant-numeric: tabular-nums;
     font-weight: 600;
+}
+
+.cluster-tooltip-sub {
+    color: #666;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .cluster-tooltip-rest {

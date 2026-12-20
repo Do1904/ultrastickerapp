@@ -212,10 +212,10 @@ export class MapComponent implements AfterViewInit, OnDestroy {
     // (以前は新規投稿パネルを開いていたが、地図を触るたびに開いて邪魔だったため廃止)
     this.map.on('click', () => {
       this.closeDetail();
-      this.hideClusterTooltip();
+      this.hideHoverTooltip();
     });
     // 拡大・縮小するとまとまり方が変わるので、内訳の吹き出しは閉じる
-    this.map.on('zoomstart', () => this.hideClusterTooltip());
+    this.map.on('zoomstart', () => this.hideHoverTooltip());
     // 長押し(スマホ)・右クリック(パソコン): その場所に投稿用ピンを置く
     this.map.on('contextmenu', (e: Leaflet.LeafletMouseEvent) => this.placeDraftPin(e.latlng));
     // ランキングは右パネルを開いているときだけ更新する(見えていないのに問い合わせない)
@@ -311,6 +311,8 @@ export class MapComponent implements AfterViewInit, OnDestroy {
     }
 
     const pinIds = new Map<Leaflet.Marker, number>();
+    // マウスがある端末か。スマホはタップでも mouseover が起きるので、吹き出しはパソコンだけにする
+    const canHover = window.matchMedia?.('(hover: hover) and (pointer: fine)').matches ?? false;
 
     this.markerLayer = this.createClusterGroup({
       showCoverageOnHover: false,
@@ -330,7 +332,15 @@ export class MapComponent implements AfterViewInit, OnDestroy {
         icon: this.iconForClub(pin.club),
       });
       pinIds.set(marker, pin.club.clubId);
-      marker.on('click', () => this.showMarkerDetail(pin));
+      marker.on('click', () => {
+        this.hideHoverTooltip();
+        this.showMarkerDetail(pin);
+      });
+      // パソコン: カーソルを乗せるとクラブ名・場所・投稿日の吹き出しを出す(詳細はクリックで)
+      if (canHover) {
+        marker.on('mouseover', () => this.showPinTooltip(pin));
+        marker.on('mouseout', () => this.hideHoverTooltip());
+      }
       return marker;
     });
 
@@ -342,12 +352,14 @@ export class MapComponent implements AfterViewInit, OnDestroy {
       const size = cluster.options?.icon?.options?.iconSize?.[1] ?? 50;
       this.showClusterTooltip(cluster.getLatLng(), ids, size / 2);
     };
-    this.markerLayer.on('clustermouseover', showBreakdown);
+    if (canHover) {
+      this.markerLayer.on('clustermouseover', showBreakdown);
+      this.markerLayer.on('clustermouseout', () => this.hideHoverTooltip());
+    }
     this.markerLayer.on('clustercontextmenu', (e: any) => {
       e.originalEvent?.preventDefault?.();
       showBreakdown(e);
     });
-    this.markerLayer.on('clustermouseout', () => this.hideClusterTooltip());
 
     try {
       // まとめて追加するほうが、1本ずつ追加するより速い
@@ -361,15 +373,15 @@ export class MapComponent implements AfterViewInit, OnDestroy {
     }
   }
 
-  /** クラスターの内訳を出している吹き出し */
-  private clusterTooltip?: Leaflet.Tooltip;
+  /** 今出している吹き出し(クラスターの内訳 / ピンの概要) */
+  private hoverTooltip?: Leaflet.Tooltip;
 
   /**
    * クラスターの内訳(上位5クラブの件数 + 「ほか○クラブ ○件」)を吹き出しで出す。
    * クラブ名は textContent で入れる(HTMLとして解釈させない)。
    */
   private showClusterTooltip(latlng: Leaflet.LatLng, clubIds: number[], radius: number): void {
-    this.hideClusterTooltip();
+    this.hideHoverTooltip();
     const breakdown = clusterBreakdown(clubIds);
 
     const root = document.createElement('div');
@@ -403,19 +415,59 @@ export class MapComponent implements AfterViewInit, OnDestroy {
       root.appendChild(row);
     }
 
-    this.clusterTooltip = this.L.tooltip({
+    this.openHoverTooltip(latlng, root, radius);
+  }
+
+  /**
+   * ピンの吹き出し(クラブ名・場所・投稿日)。データはピン一覧に入っているものだけ使い、追加の通信はしない。
+   * 文字は textContent で入れる(投稿者が入力した住所などをHTMLとして解釈させない)。
+   */
+  private showPinTooltip(pin: Pin): void {
+    const root = document.createElement('div');
+    const title = document.createElement('div');
+    title.className = 'cluster-tooltip-title';
+    title.textContent = pin.club.clubName || this.clubName(pin.club.clubId);
+    root.appendChild(title);
+
+    const lines = [pin.addressText, this.formatPostedDate(pin.createdAt)];
+    for (const text of lines) {
+      if (!text) continue;
+      const line = document.createElement('div');
+      line.className = 'cluster-tooltip-sub';
+      line.textContent = text;
+      root.appendChild(line);
+    }
+
+    // 針の先端が座標なので、ピンの頭の上に出す
+    this.openHoverTooltip(this.L.latLng(pin.latitude, pin.longitude), root, 51);
+  }
+
+  /** 投稿日を「2026/12/14 投稿」の形に */
+  private formatPostedDate(createdAt?: string): string {
+    if (!createdAt) return '';
+    const d = new Date(createdAt);
+    if (isNaN(d.getTime())) return '';
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${d.getFullYear()}/${mm}/${dd} 投稿`;
+  }
+
+  /** 吹き出しを出す(同時に出すのは1つだけ) */
+  private openHoverTooltip(latlng: Leaflet.LatLng, content: HTMLElement, offsetY: number): void {
+    this.hideHoverTooltip();
+    this.hoverTooltip = this.L.tooltip({
       direction: 'top',
-      offset: [0, -radius],
+      offset: [0, -offsetY],
       className: 'cluster-tooltip',
     })
       .setLatLng(latlng)
-      .setContent(root)
+      .setContent(content)
       .addTo(this.map);
   }
 
-  private hideClusterTooltip(): void {
-    this.clusterTooltip?.remove();
-    this.clusterTooltip = undefined;
+  private hideHoverTooltip(): void {
+    this.hoverTooltip?.remove();
+    this.hoverTooltip = undefined;
   }
 
   /** markercluster のファクトリ(ngAfterViewInit で読み込んだもの) */
