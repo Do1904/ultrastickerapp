@@ -19,13 +19,21 @@ import {
 } from '../../service/stats.service';
 import { Pin, PinFilter } from '../../model/pin';
 import { MarkerDetailPanelComponent } from './marker-detail-panel/marker-detail-panel.component';
-import { stickerPinIcon, draftPinIcon, searchPinIcon } from '../../util/marker-icon';
+import {
+  stickerPinIcon,
+  draftPinIcon,
+  searchPinIcon,
+  clusterIcon,
+  clusterBreakdown,
+  ringColorOfClub,
+  CLUSTER_TOP_N,
+} from '../../util/marker-icon';
 import { Router } from '@angular/router';
 import { createHeatLayer } from '../../util/heat-layer';
 import { clubsOfLeague, leaguesOfCountry, selectableCountries } from '../../util/club-cascade';
 import { clubMap, leagueMap, countryMap } from '../../const/clubMaps';
 import { Club, League } from '../../model/football';
-import { addBaseLayers } from '../../util/base-layers';
+import { addBaseLayers, ZOOM_RANGE } from '../../util/base-layers';
 
 type LayerMode = 'markers' | 'heat' | 'territory';
 
@@ -187,8 +195,12 @@ export class MapComponent implements AfterViewInit, OnDestroy {
 
     const L = await import('leaflet');
     this.L = L;
+    await this.loadClusterPlugin(L);
 
-    this.map = L.map('map', { zoomControl: false }).setView(JAPAN_CENTER, JAPAN_ZOOM);
+    // 拡大率の範囲は地図そのものに指定する。
+    // 画像タイルの背景なら背景の設定から自動で決まるが、ベクタータイル(OpenFreeMap)では決まらず、
+    // 未設定だと markercluster が「Map has no maxZoom specified」で止まる。
+    this.map = L.map('map', { zoomControl: false, ...ZOOM_RANGE }).setView(JAPAN_CENTER, JAPAN_ZOOM);
 
     // ヒートマップや勢力図の色が一番見やすい「シンプル(Positron)」から始める。
     // 右側はパネル・現在地ボタン・ズームで埋まっているので、背景の切り替えは左下に置く
@@ -198,7 +210,12 @@ export class MapComponent implements AfterViewInit, OnDestroy {
 
     // 何もない場所のクリック: 開いている詳細パネルを閉じるだけ。
     // (以前は新規投稿パネルを開いていたが、地図を触るたびに開いて邪魔だったため廃止)
-    this.map.on('click', () => this.closeDetail());
+    this.map.on('click', () => {
+      this.closeDetail();
+      this.hideClusterTooltip();
+    });
+    // 拡大・縮小するとまとまり方が変わるので、内訳の吹き出しは閉じる
+    this.map.on('zoomstart', () => this.hideClusterTooltip());
     // 長押し(スマホ)・右クリック(パソコン): その場所に投稿用ピンを置く
     this.map.on('contextmenu', (e: Leaflet.LeafletMouseEvent) => this.placeDraftPin(e.latlng));
     // ランキングは右パネルを開いているときだけ更新する(見えていないのに問い合わせない)
@@ -283,21 +300,144 @@ export class MapComponent implements AfterViewInit, OnDestroy {
     return stickerPinIcon(this.L, club.clubId, { color1: club.color1, color2: club.color2 });
   }
 
+  /**
+   * ピンを表示する。近くのピンはクラスター(件数を書いた丸)にまとめる。
+   * まとめた丸のリングは、含まれるクラブの割合で塗り分ける(marker-icon.ts の clusterIcon)。
+   * まったく同じ場所に重なったピンは、一番拡大した状態でクリックすると放射状に広がって選べる。
+   */
   private renderMarkers(): void {
     if (this.markerLayer) {
       this.markerLayer.remove();
     }
-    this.markerLayer = this.L.layerGroup();
 
-    for (const pin of this.pins) {
+    const pinIds = new Map<Leaflet.Marker, number>();
+
+    this.markerLayer = this.createClusterGroup({
+      showCoverageOnHover: false,
+      // まとめる範囲(px)。既定の80だと日本全体の表示で大きくまとまりすぎるので少し狭める
+      maxClusterRadius: 50,
+      // ピンが大きいので、放射状に広げたときの間隔を広めにとる
+      spiderfyDistanceMultiplier: 1.8,
+      iconCreateFunction: (cluster: any) =>
+        clusterIcon(
+          this.L,
+          (cluster.getAllChildMarkers() as Leaflet.Marker[]).map((m) => pinIds.get(m) ?? -1)
+        ),
+    });
+
+    const markers = this.pins.map((pin) => {
       const marker = this.L.marker([pin.latitude, pin.longitude], {
         icon: this.iconForClub(pin.club),
       });
+      pinIds.set(marker, pin.club.clubId);
       marker.on('click', () => this.showMarkerDetail(pin));
-      this.markerLayer.addLayer(marker);
+      return marker;
+    });
+
+    // まとめた丸にマウスを乗せる(スマホは長押し)と、クラブの内訳を出す
+    const showBreakdown = (e: any) => {
+      const cluster = e.layer;
+      if (typeof cluster?.getAllChildMarkers !== 'function') return;
+      const ids = (cluster.getAllChildMarkers() as Leaflet.Marker[]).map((m) => pinIds.get(m) ?? -1);
+      const size = cluster.options?.icon?.options?.iconSize?.[1] ?? 50;
+      this.showClusterTooltip(cluster.getLatLng(), ids, size / 2);
+    };
+    this.markerLayer.on('clustermouseover', showBreakdown);
+    this.markerLayer.on('clustercontextmenu', (e: any) => {
+      e.originalEvent?.preventDefault?.();
+      showBreakdown(e);
+    });
+    this.markerLayer.on('clustermouseout', () => this.hideClusterTooltip());
+
+    try {
+      // まとめて追加するほうが、1本ずつ追加するより速い
+      (this.markerLayer as any).addLayers(markers);
+      this.markerLayer.addTo(this.map);
+    } catch (error) {
+      // クラスターで何か失敗しても、ピンが全部消えることのないよう、まとめずに表示する
+      console.error('クラスターの表示に失敗したため、ピンをまとめずに表示します:', error);
+      this.markerLayer?.remove();
+      this.markerLayer = this.L.layerGroup(markers).addTo(this.map);
+    }
+  }
+
+  /** クラスターの内訳を出している吹き出し */
+  private clusterTooltip?: Leaflet.Tooltip;
+
+  /**
+   * クラスターの内訳(上位5クラブの件数 + 「ほか○クラブ ○件」)を吹き出しで出す。
+   * クラブ名は textContent で入れる(HTMLとして解釈させない)。
+   */
+  private showClusterTooltip(latlng: Leaflet.LatLng, clubIds: number[], radius: number): void {
+    this.hideClusterTooltip();
+    const breakdown = clusterBreakdown(clubIds);
+
+    const root = document.createElement('div');
+    const title = document.createElement('div');
+    title.className = 'cluster-tooltip-title';
+    title.textContent = `${clubIds.length}件のステッカー`;
+    root.appendChild(title);
+
+    for (const [clubId, count] of breakdown.slice(0, CLUSTER_TOP_N)) {
+      const row = document.createElement('div');
+      row.className = 'cluster-tooltip-row';
+      const dot = document.createElement('span');
+      dot.className = 'cluster-tooltip-dot';
+      dot.style.background = ringColorOfClub(clubId); // リングと同じ色
+      const name = document.createElement('span');
+      name.className = 'cluster-tooltip-name';
+      name.textContent = this.clubName(clubId);
+      const num = document.createElement('span');
+      num.className = 'cluster-tooltip-count';
+      num.textContent = `${count}`;
+      row.append(dot, name, num);
+      root.appendChild(row);
     }
 
-    this.markerLayer.addTo(this.map);
+    const rest = breakdown.slice(CLUSTER_TOP_N);
+    if (rest.length > 0) {
+      const restCount = rest.reduce((sum, [, count]) => sum + count, 0);
+      const row = document.createElement('div');
+      row.className = 'cluster-tooltip-rest';
+      row.textContent = `ほか${rest.length}クラブ ${restCount}件`;
+      root.appendChild(row);
+    }
+
+    this.clusterTooltip = this.L.tooltip({
+      direction: 'top',
+      offset: [0, -radius],
+      className: 'cluster-tooltip',
+    })
+      .setLatLng(latlng)
+      .setContent(root)
+      .addTo(this.map);
+  }
+
+  private hideClusterTooltip(): void {
+    this.clusterTooltip?.remove();
+    this.clusterTooltip = undefined;
+  }
+
+  /** markercluster のファクトリ(ngAfterViewInit で読み込んだもの) */
+  private createClusterGroup!: (options: any) => Leaflet.LayerGroup;
+
+  /**
+   * Leaflet.markercluster を読み込む。
+   * このプラグインは古い作り(UMD)で、グローバルの L に機能を追加する。
+   * import('leaflet') の戻り値は書き換えられないことがあるため、
+   * 実体(default)をグローバルに置いてから読み込み、その実体から markerClusterGroup を取り出す。
+   */
+  private async loadClusterPlugin(L: typeof Leaflet): Promise<void> {
+    const leafletObject = ((L as any).default ?? L) as any;
+    (window as any).L = leafletObject;
+    await import('leaflet.markercluster');
+    if (typeof leafletObject.markerClusterGroup !== 'function') {
+      // 読み込みに失敗しても地図は使えるよう、まとめずに表示する
+      console.warn('Leaflet.markercluster を読み込めませんでした。ピンをまとめずに表示します。');
+      this.createClusterGroup = () => L.layerGroup();
+      return;
+    }
+    this.createClusterGroup = (options) => leafletObject.markerClusterGroup(options);
   }
 
   showMarkerDetail(pin: Pin): void {

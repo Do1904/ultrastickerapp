@@ -15,7 +15,7 @@ import { clubMap, leagueMap, countryMap } from '../../const/clubMaps';
 import { stickerPinIcon } from '../../util/marker-icon';
 import { AuthService } from '../../service/auth.service';
 import { RouterModule } from '@angular/router';
-import { addBaseLayers } from '../../util/base-layers';
+import { addBaseLayers, ZOOM_RANGE } from '../../util/base-layers';
 import type * as Leaflet from 'leaflet';
 
 
@@ -306,6 +306,8 @@ export class DetailsComponent implements OnInit, OnDestroy {
       zoomControl: false,
       dragging: true,
       scrollWheelZoom: false,
+      // 拡大率の範囲を地図に直接指定する(ベクタータイルの背景では自動で決まらないため)
+      ...ZOOM_RANGE,
     }).setView([lat, lng], 15);
 
     // 「どこに貼られていたか」を見せる地図なので、地名が読みやすい「標準」から始める

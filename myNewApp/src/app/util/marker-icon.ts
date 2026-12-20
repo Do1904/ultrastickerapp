@@ -238,6 +238,110 @@ export function searchPinIcon(L: typeof Leaflet): Leaflet.Icon {
   return searchIcon;
 }
 
+// ================= クラスター(近くのピンをまとめた丸) =================
+
+/** 色の明るさ(0=黒〜1=白)。#RGB / #RRGGBB を想定 */
+function luminance(hex: string): number {
+  let h = hex.replace('#', '');
+  if (h.length === 3) h = h.split('').map((ch) => ch + ch).join('');
+  const r = parseInt(h.slice(0, 2), 16) / 255;
+  const g = parseInt(h.slice(2, 4), 16) / 255;
+  const b = parseInt(h.slice(4, 6), 16) / 255;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/**
+ * リングに使うクラブの色。基本は1色目だが、白に近い場合(Fulham など)は
+ * 白いリングの上で見えなくなるので2色目を使う。
+ */
+export function ringColorOfClub(clubId: number): string {
+  const club = clubMap.get(clubId);
+  const c1 = safeColor(club?.color1, FALLBACK_COLOR1);
+  const c2 = safeColor(club?.color2, FALLBACK_COLOR2);
+  return luminance(c1) > 0.9 && luminance(c2) <= 0.9 ? c2 : c1;
+}
+
+/** リングを色分けするクラブの上限(これより下位は「その他」) */
+export const CLUSTER_TOP_N = 5;
+/** リングに色を付ける最低の割合(これ未満のクラブは「その他」) */
+const CLUSTER_MIN_SHARE = 0.1;
+/** 「その他」の色 */
+const OTHERS_COLOR = '#B8BCC2';
+
+/** クラスター内のクラブごとの件数(多い順) */
+export function clusterBreakdown(clubIds: number[]): [clubId: number, count: number][] {
+  const counts = new Map<number, number>();
+  for (const id of clubIds) counts.set(id, (counts.get(id) ?? 0) + 1);
+  return [...counts.entries()].sort((a, b) => b[1] - a[1]);
+}
+
+/**
+ * クラスターのアイコン(デザイン案 C2: クラブ色のリング)。
+ * まとめたピンの件数を中央に、外周のリングを含まれるクラブの割合で塗り分ける。
+ * 地図を引いて見たとき「このあたりはどのクラブが多いか」が分かるようにするため。
+ * 色が増えすぎないよう、上位5クラブ(かつ1割以上)だけ色を付け、残りはグレーの「その他」にまとめる。
+ *
+ * @param clubIds まとめられた各ピンの clubId(ピン1本につき1つ)
+ */
+export function clusterIcon(L: typeof Leaflet, clubIds: number[]): Leaflet.Icon {
+  const n = clubIds.length;
+
+  // 上位クラブ + 「その他」の区間にまとめる
+  const shares: [color: string, count: number][] = [];
+  let others = 0;
+  clusterBreakdown(clubIds).forEach(([clubId, count], i) => {
+    if (i < CLUSTER_TOP_N && count / n >= CLUSTER_MIN_SHARE) shares.push([ringColorOfClub(clubId), count]);
+    else others += count;
+  });
+  if (others > 0) shares.push([OTHERS_COLOR, others]);
+
+  // 件数が多いほど大きく
+  const r = n < 10 ? 19 : n < 50 ? 24 : 30;
+  const size = r * 2 + 16;
+  const c = size / 2;
+  const ringR = r - 4;
+  const circumference = 2 * Math.PI * ringR;
+
+  let offset = 0;
+  const segments = shares
+    .map(([color, count]) => {
+      const len = (circumference * count) / n;
+      // 区間の間に1pxの隙間を空けて、隣り合う色の境目を分かりやすくする(1区間だけなら隙間なし)
+      const gap = shares.length > 1 ? 1 : 0;
+      const seg =
+        `<circle cx="${c}" cy="${c}" r="${ringR}" fill="none" stroke="${color}" stroke-width="7" ` +
+        `stroke-dasharray="${Math.max(len - gap, 0.5).toFixed(2)} ${(circumference - len + gap).toFixed(2)}" ` +
+        `stroke-dashoffset="${(-offset).toFixed(2)}" transform="rotate(-90 ${c} ${c})"/>`;
+      offset += len;
+      return seg;
+    })
+    .join('');
+
+  const fontSize = r > 24 ? 16 : r > 19 ? 14 : 13;
+
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">` +
+    // 外枠 → 白いふち
+    `<circle cx="${c}" cy="${c}" r="${r + 2.6}" ${OUTLINE}/>` +
+    `<circle cx="${c}" cy="${c}" r="${r + 1.8}" fill="#FFFFFF"/>` +
+    // クラブ色のリング
+    segments +
+    // 白いクラブ色(Fulhamなど)の区間も見えるよう、リングの内側と外側に細い線を引く
+    `<circle cx="${c}" cy="${c}" r="${ringR + 3.5}" fill="none" stroke="#000" stroke-opacity="0.22" stroke-width="0.8"/>` +
+    `<circle cx="${c}" cy="${c}" r="${ringR - 3.5}" fill="#FFFFFF" stroke="#000" stroke-opacity="0.22" stroke-width="0.8"/>` +
+    // 件数
+    `<text x="${c}" y="${c + fontSize * 0.35}" font-size="${fontSize}" font-weight="600" fill="#111114" ` +
+    `text-anchor="middle" font-family="-apple-system, 'Hiragino Sans', 'Noto Sans JP', sans-serif">${n}</text>` +
+    `</svg>`;
+
+  return L.icon({
+    iconUrl: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg),
+    iconSize: [size, size],
+    iconAnchor: [c, c], // 丸の中心がまとめた範囲の中心
+    className: 'sticker-cluster',
+  });
+}
+
 /** clubId → 所属リーグの国(countryId) */
 function countryIdOfClub(clubId: number): number | undefined {
   const club = clubMap.get(clubId);

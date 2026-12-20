@@ -54,7 +54,7 @@ export const BASE_LAYER_LABELS: Record<BaseLayerKey, string> = {
  * そこで「写真」(上限20)が選べなくなっていた。全背景を同じ範囲にそろえて、
  * 地図自体もこの範囲を超えて拡大・縮小できないようにする。
  */
-const ZOOM_RANGE = { minZoom: 2, maxZoom: 20 };
+export const ZOOM_RANGE = { minZoom: 2, maxZoom: 20 };
 
 /**
  * MapLibre のスタイルシートを、地図を表示するときだけ読み込む。
