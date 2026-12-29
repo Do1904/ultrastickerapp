@@ -8,11 +8,10 @@ import { FooterComponent } from '../footer/footer.component';
 const FULLSCREEN_ROUTES = ['/map'];
 
 @Component({
-  selector: 'app-root',
-  standalone: true,
-  imports: [RouterModule, HeaderComponent, FooterComponent],
-  templateUrl: './app.component.html',
-  styleUrls: ['./app.component.css'],
+    selector: 'app-root',
+    imports: [RouterModule, HeaderComponent, FooterComponent],
+    templateUrl: './app.component.html',
+    styleUrls: ['./app.component.css']
 })
 export class AppComponent {
   title = 'Football Sticker Map Japan';

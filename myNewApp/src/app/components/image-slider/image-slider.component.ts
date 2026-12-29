@@ -4,11 +4,10 @@ import { isPlatformBrowser } from '@angular/common';
 import { Inject, PLATFORM_ID } from '@angular/core';
 
 @Component({
-  selector: 'app-image-slider',
-  standalone: true,
-  imports: [CommonModule],
-  templateUrl: './image-slider.component.html',
-  styleUrls: ['./image-slider.component.css']
+    selector: 'app-image-slider',
+    imports: [CommonModule],
+    templateUrl: './image-slider.component.html',
+    styleUrls: ['./image-slider.component.css']
 })
 export class ImageSliderComponent implements OnInit, OnDestroy {
   slides = [

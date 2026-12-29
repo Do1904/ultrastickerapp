@@ -43,20 +43,19 @@ const JAPAN_CENTER: [number, number] = [36.5, 137.0];
 const JAPAN_ZOOM = 5;
 
 @Component({
-  selector: 'app-map',
-  standalone: true,
-  imports: [
-    CommonModule,
-    FormsModule,
-    MatFormFieldModule,
-    MatSelectModule,
-    MatInputModule,
-    MatButtonModule,
-    MatIconModule,
-    MarkerDetailPanelComponent,
-  ],
-  templateUrl: './map.component.html',
-  styleUrl: './map.component.css',
+    selector: 'app-map',
+    imports: [
+        CommonModule,
+        FormsModule,
+        MatFormFieldModule,
+        MatSelectModule,
+        MatInputModule,
+        MatButtonModule,
+        MatIconModule,
+        MarkerDetailPanelComponent,
+    ],
+    templateUrl: './map.component.html',
+    styleUrl: './map.component.css'
 })
 export class MapComponent implements AfterViewInit, OnDestroy {
   private map!: Leaflet.Map;

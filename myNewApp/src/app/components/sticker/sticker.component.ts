@@ -7,11 +7,10 @@ import { StickerService } from '../../service/sticker.service';
 import { clubMap } from '../../const/clubMaps';
 
 @Component({
-  selector: 'app-sticker',
-  standalone: true,
-  imports: [CommonModule, FormsModule, StickerLocationComponent],
-  templateUrl: 'sticker.component.html',
-  styleUrl: './sticker.component.css'
+    selector: 'app-sticker',
+    imports: [CommonModule, FormsModule, StickerLocationComponent],
+    templateUrl: 'sticker.component.html',
+    styleUrl: './sticker.component.css'
 })
 export class StickerComponent implements OnInit {
   stickerDetailList: StickerDetail[] = [];

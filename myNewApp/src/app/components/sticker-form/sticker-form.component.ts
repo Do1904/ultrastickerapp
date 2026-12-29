@@ -29,19 +29,18 @@ interface DraftView {
 }
 
 @Component({
-  selector: 'app-sticker-form',
-  standalone: true,
-  imports: [
-    CommonModule,
-    FormsModule,
-    MatFormFieldModule,
-    MatSelectModule,
-    MatInputModule,
-    MatButtonModule,
-    MatIconModule,
-  ],
-  templateUrl: 'sticker-form.component.html',
-  styleUrl: './sticker-form.component.css',
+    selector: 'app-sticker-form',
+    imports: [
+        CommonModule,
+        FormsModule,
+        MatFormFieldModule,
+        MatSelectModule,
+        MatInputModule,
+        MatButtonModule,
+        MatIconModule,
+    ],
+    templateUrl: 'sticker-form.component.html',
+    styleUrl: './sticker-form.component.css'
 })
 export class StickerFormComponent implements AfterViewInit, OnDestroy {
   putstickerService: PutstickerService = inject(PutstickerService);

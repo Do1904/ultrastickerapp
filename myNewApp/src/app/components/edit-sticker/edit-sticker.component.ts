@@ -11,16 +11,15 @@ import { StickerDetail } from '../../model/stickerdetail';
 import { ActivatedRoute } from '@angular/router';
 
 @Component({
-  selector: 'app-edit-sticker',
-  standalone: true,
-  imports: [MatFormFieldModule,
-    MatSelectModule,
-    MatInputModule,
-    MatButtonModule,
-    MatIconModule,
-    FormsModule],
-  templateUrl: './edit-sticker.component.html',
-  styleUrl: './edit-sticker.component.css'
+    selector: 'app-edit-sticker',
+    imports: [MatFormFieldModule,
+        MatSelectModule,
+        MatInputModule,
+        MatButtonModule,
+        MatIconModule,
+        FormsModule],
+    templateUrl: './edit-sticker.component.html',
+    styleUrl: './edit-sticker.component.css'
 })
 export class EditStickerComponent implements OnInit {
   fileName: any;

@@ -12,11 +12,10 @@ import { RouterModule } from '@angular/router';
  * このパネルは既存の投稿の表示だけを担う。
  */
 @Component({
-  selector: 'app-marker-detail-panel',
-  standalone: true,
-  imports: [CommonModule, RouterModule],
-  templateUrl: './marker-detail-panel.component.html',
-  styleUrls: ['./marker-detail-panel.component.css', '../../../../sticker.css']
+    selector: 'app-marker-detail-panel',
+    imports: [CommonModule, RouterModule],
+    templateUrl: './marker-detail-panel.component.html',
+    styleUrls: ['./marker-detail-panel.component.css', '../../../../sticker.css']
 })
 export class MarkerDetailPanelComponent {
   @Input() data: Pin | null = null;

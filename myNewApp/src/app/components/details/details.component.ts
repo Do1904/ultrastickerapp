@@ -20,16 +20,14 @@ import type * as Leaflet from 'leaflet';
 
 
 @Component({
-  selector: 'app-details',
-  standalone: true,
-  imports: [
-    CommonModule,
-    ReactiveFormsModule,
-    RouterModule,
-  ],
-  templateUrl:
-    'details.component.html',
-  styleUrls: ['./details.component.css', '../../../sticker.css'],
+    selector: 'app-details',
+    imports: [
+        CommonModule,
+        ReactiveFormsModule,
+        RouterModule,
+    ],
+    templateUrl: 'details.component.html',
+    styleUrls: ['./details.component.css', '../../../sticker.css']
 })
 
 export class DetailsComponent implements OnInit, OnDestroy {
