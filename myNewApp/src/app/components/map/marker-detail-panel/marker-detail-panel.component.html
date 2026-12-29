@@ -1,59 +1,42 @@
 <div class="panel-content">
-    <button class="close-button" (click)="close()" aria-label="閉じる">✕</button>
+  <button class="close-button" (click)="close()" aria-label="閉じる">✕</button>
 
-    <div *ngIf="data?.id !== -1; else newStickerCoordinate" id="stickerlink">
-        <a [routerLink]="['/details', data?.id]">
-            <div class="sticker sticker-3">
-                <div class="sticker-container">
-                    <div class="sticker-wrapper">
-                        <div class="sticker-clip">
-                            <div class="sticker-front"><img class="listing-photo" [src]="data?.sticker"
-                                    alt="Sticker photo of {{ data?.club?.clubName }}" (error)="onImgError($event)">
-                            </div>
-                            <div class="sticker-back"
-                                style="text-align: left; color: aliceblue; font-size: 90%; word-break: break-word;">
-                                &nbsp;&nbsp;{{ data?.club?.clubName }}
-                            </div>
-                        </div>
-                    </div>
-                </div>
+  <div id="stickerlink">
+    <a [routerLink]="['/details', $safeNavigationMigration(data?.id)]">
+      <div class="sticker sticker-3">
+        <div class="sticker-container">
+          <div class="sticker-wrapper">
+            <div class="sticker-clip">
+              <div class="sticker-front"><img class="listing-photo" [src]="$safeNavigationMigration(data?.sticker)"
+                alt="Sticker photo of {{ data?.club?.clubName }}" (error)="onImgError($event)">
+              </div>
+              <div class="sticker-back"
+                style="text-align: left; color: aliceblue; font-size: 90%; word-break: break-word;">
+                &nbsp;&nbsp;{{ data?.club?.clubName }}
+              </div>
             </div>
-        </a>
-
-        <div class="detail-info">
-            <h3 class="detail-club">{{ data?.club?.clubName }}</h3>
-            <p class="detail-meta">{{ data?.league?.leagueName }} / {{ data?.country }}</p>
-            <p class="detail-address" *ngIf="data?.addressText">📍 {{ data?.addressText }}</p>
-            <p class="detail-meta" *ngIf="data?.createdAt">投稿日時: {{ data?.createdAt | date: 'yyyy/MM/dd HH:mm' }}</p>
-            <p class="detail-meta" *ngIf="data?.postedBy">投稿者: {{ data?.postedBy }}</p>
-            <p class="detail-comment" *ngIf="data?.comment">💬 {{ data?.comment }}</p>
+          </div>
         </div>
+      </div>
+    </a>
 
-        <a [routerLink]="['/details', data?.id]" class="detail-link">詳細ページへ →</a>
+    <div class="detail-info">
+      <h3 class="detail-club">{{ data?.club?.clubName }}</h3>
+      <p class="detail-meta">{{ data?.league?.leagueName }} / {{ data?.country }}</p>
+      @if (data?.addressText) {
+        <p class="detail-address">📍 {{ data?.addressText }}</p>
+      }
+      @if (data?.createdAt) {
+        <p class="detail-meta">投稿日時: {{ $safeNavigationMigration(data?.createdAt) | date: 'yyyy/MM/dd HH:mm' }}</p>
+      }
+      @if (data?.postedBy) {
+        <p class="detail-meta">投稿者: {{ data?.postedBy }}</p>
+      }
+      @if (data?.comment) {
+        <p class="detail-comment">💬 {{ data?.comment }}</p>
+      }
     </div>
 
-    <ng-template #newStickerCoordinate>
-        <!-- ステッカーを新規追加したい時に表示される内容 -->
-        <h3>ステッカー新規登録</h3>
-        <p style="font-size: small;">{{ this.currentAddress }}</p>
-        <div class="sticker sticker-new">
-            <div class="sticker-container">
-                <div class="sticker-wrapper">
-                    <div class="sticker-clip">
-                        <div class="sticker-front">
-                            <div class="sticker-new-front"><b>ADD</b></div>
-                        </div>
-                        <div class=" sticker-back">
-                            <div class="sticker-new-back"><b>ADD</b></div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <a [routerLink]="['/putSticker']" [queryParams]="{ lat: coodinate.lat, lng: coodinate.lng }">
-            <header class="brand-name">
-                <h1>put new one!</h1>
-            </header>
-        </a>
-    </ng-template>
+    <a [routerLink]="['/details', $safeNavigationMigration(data?.id)]" class="detail-link">詳細ページへ →</a>
+  </div>
 </div>

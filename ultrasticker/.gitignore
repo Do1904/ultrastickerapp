@@ -1,6 +1,10 @@
 # Node.js dependencies
 node_modules/
 
+# パッケージ管理は yarn に統一している(yarn.lock を使う)。
+# npm のロックファイルが混ざると依存関係のバージョンがずれるため除外する。
+package-lock.json
+
 # Environment variables
 .env
 .env.local

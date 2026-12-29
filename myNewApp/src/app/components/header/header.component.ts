@@ -1,14 +1,14 @@
-import { Component, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
+
 import { RouterModule, Router } from '@angular/router';
 import { AuthService } from '../../service/auth.service';
 
 @Component({
-  selector: 'app-header',
-  standalone: true,
-  imports: [CommonModule, RouterModule],
-  templateUrl: './header.component.html',
-  styleUrls: ['./header.component.css'],
+    selector: 'app-header',
+    imports: [RouterModule],
+    templateUrl: './header.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styleUrls: ['./header.component.css']
 })
 export class HeaderComponent {
   auth = inject(AuthService);
@@ -41,7 +41,7 @@ export class HeaderComponent {
     this.menuOpen.set(false);
     try {
       await this.auth.signOut();
-      this.router.navigate(['/']);
+      this.router.navigate(['/top']);
     } catch (error) {
       console.error('Sign out failed:', error);
     }

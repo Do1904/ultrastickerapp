@@ -95,7 +95,7 @@ mysql -u <ユーザー名> -p stickers < docs/migrations/001_add_firebase_uid.sq
 ```bash
 # バックエンド
 cd /Users/ryotakondo/ultrastickerapp/ultrasticker
-npm install
+yarn install
 
 # フロントエンド(このプロジェクトはyarnを使っています)
 cd ../myNewApp
@@ -107,7 +107,7 @@ yarn install
 ```bash
 # ターミナル1: バックエンド
 cd /Users/ryotakondo/ultrastickerapp/ultrasticker
-npm run dev
+yarn dev
 # → "✅ Firebase Admin initialized" が出れば成功
 
 # ターミナル2: フロントエンド

@@ -17,3 +17,90 @@ body {
     /* ボックスモデルを統一 */
     background-color: #f5f2ef;
 }
+
+/*
+ * Leaflet.markercluster のアニメーション(ピンがまとまる・分かれる動き)。
+ * 本来はプラグイン同梱の MarkerCluster.css を読むが、必要なのはこの2つだけなので、ここに書く。
+ * (最初に読むCSSを増やすとビルドの容量制限に近づくため)
+ */
+.leaflet-cluster-anim .leaflet-marker-icon,
+.leaflet-cluster-anim .leaflet-marker-shadow {
+    transition: transform 0.3s ease-out, opacity 0.3s ease-in;
+}
+
+.leaflet-cluster-spider-leg {
+    transition: stroke-dashoffset 0.3s ease-out, stroke-opacity 0.3s ease-in;
+}
+
+/* 地図の吹き出し: まとめた丸の内訳・ピンの概要(map.component.ts の showClusterTooltip / showPinTooltip) */
+.cluster-tooltip {
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: 12px;
+    line-height: 1.5;
+    min-width: 150px;
+    max-width: 240px;
+    white-space: normal;
+}
+
+.cluster-tooltip-title {
+    font-weight: 600;
+    margin-bottom: 4px;
+}
+
+.cluster-tooltip-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.cluster-tooltip-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    flex: none;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.2);
+}
+
+.cluster-tooltip-name {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.cluster-tooltip-count {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+}
+
+.cluster-tooltip-sub {
+    color: #666;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.cluster-tooltip-rest {
+    margin-top: 2px;
+    padding-left: 15px;
+    color: #666;
+}
+
+/*
+ * 地図右下の出典表示。地理院タイルは元データの出典(英文)の併記が必要で長くなるため、
+ * 文字を小さくし、地図の幅の半分程度に収めて折り返す。
+ * Leaflet が生成する要素なので、コンポーネントではなく全体のスタイルで指定する。
+ */
+.leaflet-control-attribution {
+    font-size: 9px;
+    line-height: 1.35;
+    max-width: 55%;
+    white-space: normal;
+}
+
+@media (max-width: 600px) {
+    .leaflet-control-attribution {
+        max-width: 80%;
+    }
+}

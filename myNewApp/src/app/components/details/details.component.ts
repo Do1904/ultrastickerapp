@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, inject } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
@@ -12,23 +12,23 @@ import { User } from '../../model/user';
 import { CommentService } from '../../service/comments.service';
 import { Comment } from '../../model/comment';
 import { clubMap, leagueMap, countryMap } from '../../const/clubMaps';
-import { createColoredFlagSvg } from '../../const/flag';
+import { stickerPinIcon } from '../../util/marker-icon';
 import { AuthService } from '../../service/auth.service';
 import { RouterModule } from '@angular/router';
+import { addBaseLayers, ZOOM_RANGE } from '../../util/base-layers';
 import type * as Leaflet from 'leaflet';
 
 
 @Component({
-  selector: 'app-details',
-  standalone: true,
-  imports: [
-    CommonModule,
-    ReactiveFormsModule,
-    RouterModule,
-  ],
-  templateUrl:
-    'details.component.html',
-  styleUrls: ['./details.component.css', '../../../sticker.css'],
+    selector: 'app-details',
+    imports: [
+        CommonModule,
+        ReactiveFormsModule,
+        RouterModule,
+    ],
+    templateUrl: 'details.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styleUrls: ['./details.component.css', '../../../sticker.css']
 })
 
 export class DetailsComponent implements OnInit, OnDestroy {
@@ -305,23 +305,16 @@ export class DetailsComponent implements OnInit, OnDestroy {
       zoomControl: false,
       dragging: true,
       scrollWheelZoom: false,
+      // 拡大率の範囲を地図に直接指定する(ベクタータイルの背景では自動で決まらないため)
+      ...ZOOM_RANGE,
     }).setView([lat, lng], 15);
 
-    L.tileLayer('https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', {
-      attribution:
-        '<a href="https://www.openstreetmap.org/copyright" target="_blank">©OpenStreetMap</a> contributors',
-    }).addTo(this.locationMap);
+    // 「どこに貼られていたか」を見せる地図なので、地名が読みやすい「標準」から始める
+    await addBaseLayers(L, this.locationMap, { initial: 'liberty', switcher: 'topright' });
 
     new L.Control.Zoom({ position: 'bottomright' }).addTo(this.locationMap);
 
-    const club = this.stickerDetail ? clubMap.get(this.stickerDetail.clubId) : undefined;
-    const svg = createColoredFlagSvg(club?.color1 ?? '#333333', club?.color2 ?? '#111111');
-    const icon = L.icon({
-      iconUrl: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg),
-      iconSize: [40, 40],
-      iconAnchor: [20, 32],
-    });
-
+    const icon = stickerPinIcon(L, this.stickerDetail!.clubId);
     L.marker([lat, lng], { icon }).addTo(this.locationMap);
   }
 }

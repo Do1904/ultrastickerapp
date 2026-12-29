@@ -1,5 +1,5 @@
-import { Component, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
+
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, ActivatedRoute, RouterModule } from '@angular/router';
 import { AuthService } from '../../service/auth.service';
@@ -7,11 +7,11 @@ import { AuthService } from '../../service/auth.service';
 type Mode = 'signin' | 'signup' | 'reset';
 
 @Component({
-  selector: 'app-login',
-  standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterModule],
-  templateUrl: './login.component.html',
-  styleUrl: './login.component.css'
+    selector: 'app-login',
+    imports: [ReactiveFormsModule, RouterModule],
+    templateUrl: './login.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styleUrl: './login.component.css'
 })
 export class LoginComponent {
   private auth = inject(AuthService);
@@ -52,7 +52,8 @@ export class LoginComponent {
   }
 
   private redirectAfterLogin(): void {
-    const returnUrl = this.route.snapshot.queryParams['returnUrl'] ?? '/';
+    // 戻り先の指定が無ければ地図へ(ログインするのはアプリを使うためなので)
+    const returnUrl = this.route.snapshot.queryParams['returnUrl'] ?? '/map';
     this.router.navigateByUrl(returnUrl);
   }
 

@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, OnDestroy, inject } from '@angular/core';
+import { AfterViewInit, Component, OnDestroy, inject, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -11,12 +11,14 @@ import type * as Leaflet from 'leaflet';
 import { LatLngLiteral } from 'leaflet';
 
 import { PutstickerService } from '../../service/putsticker.service';
-import { LocationService } from '../../service/location.service';
+import { LocationService, LocationError } from '../../service/location.service';
 import { DraftService, StickerDraft } from '../../service/draft.service';
 import { clubsOfLeague, leaguesOfCountry, selectableCountries } from '../../util/club-cascade';
 import { Club, League } from '../../model/football';
 import { AddressDetail } from '../../model/address';
 import { extractGpsFromImage } from '../../util/exif-gps';
+import { addBaseLayers, ZOOM_RANGE } from '../../util/base-layers';
+import { draftPinIcon } from '../../util/marker-icon';
 import { clubMap } from '../../const/clubMaps';
 
 type LocationSource = 'none' | 'exif' | 'geolocation' | 'map';
@@ -27,19 +29,19 @@ interface DraftView {
 }
 
 @Component({
-  selector: 'app-sticker-form',
-  standalone: true,
-  imports: [
-    CommonModule,
-    FormsModule,
-    MatFormFieldModule,
-    MatSelectModule,
-    MatInputModule,
-    MatButtonModule,
-    MatIconModule,
-  ],
-  templateUrl: 'sticker-form.component.html',
-  styleUrl: './sticker-form.component.css',
+    selector: 'app-sticker-form',
+    imports: [
+        CommonModule,
+        FormsModule,
+        MatFormFieldModule,
+        MatSelectModule,
+        MatInputModule,
+        MatButtonModule,
+        MatIconModule,
+    ],
+    templateUrl: 'sticker-form.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styleUrl: './sticker-form.component.css'
 })
 export class StickerFormComponent implements AfterViewInit, OnDestroy {
   putstickerService: PutstickerService = inject(PutstickerService);
@@ -108,10 +110,11 @@ export class StickerFormComponent implements AfterViewInit, OnDestroy {
 
     const center: [number, number] = hasInitial ? [lat, lng] : [35.681236, 139.767125];
 
-    this.map = L.map('pick-map', { zoomControl: true }).setView(center, hasInitial ? 16 : 11);
-    L.tileLayer('https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', {
-      attribution: '©OpenStreetMap contributors',
-    }).addTo(this.map);
+    // 拡大率の範囲を地図に直接指定する(ベクタータイルの背景では自動で決まらないため)
+    this.map = L.map('pick-map', { zoomControl: true, ...ZOOM_RANGE }).setView(center, hasInitial ? 16 : 11);
+    // 場所を探す画面なので、道路や地名が読みやすい「標準」から始める。
+    // 写真に切り替えると、ステッカーが貼られた場所を見つけやすい
+    await addBaseLayers(L, this.map, { initial: 'liberty', switcher: 'topright' });
 
     this.map.on('click', (e: Leaflet.LeafletMouseEvent) => {
       this.setCoordinate({ lat: e.latlng.lat, lng: e.latlng.lng }, 'map');
@@ -163,7 +166,12 @@ export class StickerFormComponent implements AfterViewInit, OnDestroy {
       if (this.pickMarker) {
         this.pickMarker.setLatLng(coordinate);
       } else {
-        this.pickMarker = this.L.marker(coordinate, { draggable: true }).addTo(this.map);
+        // 地図ページの「ここに投稿」と同じ投稿用ピン(黒+プラス)。針の先端が投稿位置を指す
+        this.pickMarker = this.L.marker(coordinate, {
+          draggable: true,
+          icon: draftPinIcon(this.L),
+          title: 'ドラッグで位置を調整できます',
+        }).addTo(this.map);
         this.pickMarker.on('dragend', () => {
           const pos = this.pickMarker!.getLatLng();
           this.setCoordinate({ lat: pos.lat, lng: pos.lng }, 'map');
@@ -190,7 +198,9 @@ export class StickerFormComponent implements AfterViewInit, OnDestroy {
       await this.setCoordinate(coordinate, 'geolocation');
     } catch (error) {
       console.error('Failed to get current location:', error);
-      alert('現在地を取得できませんでした。地図をクリックして位置を指定してください。');
+      const reason =
+        error instanceof LocationError ? error.message : '現在地を取得できませんでした。';
+      alert(`${reason}\n\n地図をクリックして位置を指定することもできます。`);
     }
   }
 
@@ -355,12 +365,30 @@ export class StickerFormComponent implements AfterViewInit, OnDestroy {
       }
 
       alert('ステッカーを投稿しました!');
-      this.router.navigate(['/']);
+      this.router.navigate(['/map']);
     } catch (error) {
       console.error('There was an error!', error);
-      alert('投稿に失敗しました。下書きに保存しておくこともできます。');
+      alert(`投稿に失敗しました: ${this.describeError(error)}\n\n下書きに保存しておくこともできます。`);
     } finally {
       this.submitting = false;
     }
+  }
+
+  /**
+   * サーバーが返したエラー内容を人が読める形にする。
+   * 原因が分からないまま「失敗しました」とだけ出ると調査できないため。
+   */
+  private describeError(error: any): string {
+    const status = error?.response?.status;
+    const serverMessage = error?.response?.data?.error;
+
+    if (serverMessage) {
+      return status ? `${serverMessage} (HTTP ${status})` : serverMessage;
+    }
+    if (status === 401) return 'ログインが必要です (HTTP 401)';
+    if (status === 413) return 'ファイルサイズが大きすぎます (HTTP 413)';
+    if (status) return `サーバーエラー (HTTP ${status})`;
+    if (error?.message) return error.message;
+    return '原因不明のエラー';
   }
 }

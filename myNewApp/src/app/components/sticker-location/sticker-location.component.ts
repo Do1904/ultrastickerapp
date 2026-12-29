@@ -1,18 +1,18 @@
-import { Component, Input } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { StickerDetail } from '../../model/stickerdetail';
 import { RouterModule } from '@angular/router';
 import { clubMap } from '../../const/clubMaps';
 
 @Component({
-  selector: 'app-sticker-location',
-  standalone: true,
-  imports: [
-    CommonModule,
-    RouterModule
-  ],
-  templateUrl: 'sticker-location.component.html',
-  styleUrls: ['./sticker-location.component.css', '../../../sticker.css'],
+    selector: 'app-sticker-location',
+    imports: [
+        CommonModule,
+        RouterModule
+    ],
+    templateUrl: 'sticker-location.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styleUrls: ['./sticker-location.component.css', '../../../sticker.css']
 })
 export class StickerLocationComponent {
   @Input() stickerDetail!: StickerDetail;
