@@ -1,11 +1,11 @@
 import { AfterViewInit, Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { isPlatformBrowser } from '@angular/common';
 import { Inject, PLATFORM_ID } from '@angular/core';
 
 @Component({
     selector: 'app-image-slider',
-    imports: [CommonModule],
+    imports: [],
     templateUrl: './image-slider.component.html',
     styleUrls: ['./image-slider.component.css']
 })

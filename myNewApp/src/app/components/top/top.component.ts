@@ -1,11 +1,11 @@
 import { Component } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { RouterModule } from '@angular/router';
 import { ImageSliderComponent } from '../image-slider/image-slider.component';
 
 @Component({
     selector: 'app-top',
-    imports: [ImageSliderComponent, CommonModule, RouterModule],
+    imports: [ImageSliderComponent, RouterModule],
     templateUrl: './top.component.html',
     styleUrls: ['./top.component.scss', '../../../sticker.css']
 })

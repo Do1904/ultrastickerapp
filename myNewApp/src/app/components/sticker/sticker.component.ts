@@ -1,6 +1,6 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { StickerLocationComponent } from '../sticker-location/sticker-location.component';
-import { CommonModule } from '@angular/common';
+
 import { FormsModule } from '@angular/forms';
 import { StickerDetail } from '../../model/stickerdetail';
 import { StickerService } from '../../service/sticker.service';
@@ -8,7 +8,7 @@ import { clubMap } from '../../const/clubMaps';
 
 @Component({
     selector: 'app-sticker',
-    imports: [CommonModule, FormsModule, StickerLocationComponent],
+    imports: [FormsModule, StickerLocationComponent],
     templateUrl: 'sticker.component.html',
     styleUrl: './sticker.component.css'
 })

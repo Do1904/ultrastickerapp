@@ -1,11 +1,11 @@
 import { Component, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { RouterModule, Router } from '@angular/router';
 import { AuthService } from '../../service/auth.service';
 
 @Component({
     selector: 'app-header',
-    imports: [CommonModule, RouterModule],
+    imports: [RouterModule],
     templateUrl: './header.component.html',
     styleUrls: ['./header.component.css']
 })

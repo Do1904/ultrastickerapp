@@ -1,205 +1,243 @@
 <div class="map-container">
-    <!-- Leaflet 地図 -->
-    <div id="map"></div>
+  <!-- Leaflet 地図 -->
+  <div id="map"></div>
 
-    <!-- 上部: 検索バー(右端にフィルター) + 表示の切り替え -->
-    <div class="top-bar">
-        <div class="search-card">
-            <div class="search-bar">
-                <button class="search-bar-icon" (click)="onSearch()" [disabled]="searching" aria-label="検索">
-                    <mat-icon>search</mat-icon>
-                </button>
-                <input type="text" class="search-input" placeholder="地名で検索(例: 渋谷)" [(ngModel)]="searchQuery"
-                    (keyup.enter)="onSearch()" aria-label="地名で検索" />
-                <button class="search-bar-icon" *ngIf="canClearSearch" (click)="clearSearch()" aria-label="検索をクリア"
-                    title="検索をクリア">
-                    <mat-icon>close</mat-icon>
-                </button>
-                <button class="filter-button" [class.active]="leftPanelOpen" (click)="toggleLeftPanel()"
-                    [attr.aria-expanded]="leftPanelOpen" aria-label="フィルター" title="フィルター">
-                    <mat-icon>tune</mat-icon>
-                    <span class="filter-badge" *ngIf="hasActiveFilter"></span>
-                </button>
-            </div>
-            <ul class="search-results" *ngIf="searchResults.length > 0">
-                <li *ngFor="let result of searchResults" (click)="moveToSearchResult(result)">
-                    {{ result.displayName }}
-                </li>
-            </ul>
-        </div>
+  <!-- 上部: 検索バー(右端にフィルター) + 表示の切り替え -->
+  <div class="top-bar">
+    <div class="search-card">
+      <div class="search-bar">
+        <button class="search-bar-icon" (click)="onSearch()" [disabled]="searching" aria-label="検索">
+          <mat-icon>search</mat-icon>
+        </button>
+        <input type="text" class="search-input" placeholder="地名で検索(例: 渋谷)" [(ngModel)]="searchQuery"
+          (keyup.enter)="onSearch()" aria-label="地名で検索" />
+        @if (canClearSearch) {
+          <button class="search-bar-icon" (click)="clearSearch()" aria-label="検索をクリア"
+            title="検索をクリア">
+            <mat-icon>close</mat-icon>
+          </button>
+        }
+        <button class="filter-button" [class.active]="leftPanelOpen" (click)="toggleLeftPanel()"
+          [attr.aria-expanded]="leftPanelOpen" aria-label="フィルター" title="フィルター">
+          <mat-icon>tune</mat-icon>
+          @if (hasActiveFilter) {
+            <span class="filter-badge"></span>
+          }
+        </button>
+      </div>
+      @if (searchResults.length > 0) {
+        <ul class="search-results">
+          @for (result of searchResults; track result) {
+            <li (click)="moveToSearchResult(result)">
+              {{ result.displayName }}
+            </li>
+          }
+        </ul>
+      }
+    </div>
 
-        <!-- フィルター(検索バーのボタンで開く) -->
-        <aside class="panel panel-left" *ngIf="leftPanelOpen">
-            <section class="panel-section">
-                <div class="panel-head">
-                    <span>フィルター</span>
-                    <button class="collapse-button" (click)="closeLeftPanel()" aria-label="閉じる">
-                        <mat-icon>close</mat-icon>
-                    </button>
+    <!-- フィルター(検索バーのボタンで開く) -->
+    @if (leftPanelOpen) {
+      <aside class="panel panel-left">
+        <section class="panel-section">
+          <div class="panel-head">
+            <span>フィルター</span>
+            <button class="collapse-button" (click)="closeLeftPanel()" aria-label="閉じる">
+              <mat-icon>close</mat-icon>
+            </button>
+          </div>
+          <mat-form-field appearance="outline" class="filter-field">
+            <mat-label>国</mat-label>
+            <mat-select [(ngModel)]="selectedCountryId" (selectionChange)="onCountryChange()">
+              <mat-option [value]="null">すべて</mat-option>
+              @for (country of countries; track country) {
+                <mat-option [value]="country.countryId">
+                  {{ country.countryName }}
+                </mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field appearance="outline" class="filter-field">
+            <mat-label>リーグ</mat-label>
+            <mat-select [(ngModel)]="selectedLeagueId" (selectionChange)="onLeagueChange()"
+              [disabled]="!selectedCountryId">
+              <mat-option [value]="null">すべて</mat-option>
+              @for (league of filteredLeagues; track league) {
+                <mat-option [value]="league.leagueId">
+                  {{ league.leagueName }}
+                </mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field appearance="outline" class="filter-field">
+            <mat-label>クラブ</mat-label>
+            <mat-select [(ngModel)]="selectedClubId" (selectionChange)="onClubChange()"
+              [disabled]="!selectedLeagueId">
+              <mat-option [value]="null">すべて</mat-option>
+              @for (club of filteredClubs; track club) {
+                <mat-option [value]="club.clubId">
+                  {{ club.clubName }}
+                </mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <button mat-stroked-button class="clear-button" (click)="clearFilters()">クリア</button>
+          <p class="hit-count">{{ pins.length }} 件表示中</p>
+        </section>
+      </aside>
+    }
+
+    <!-- 表示の切り替え: アプリの主要機能なので、常に地図の上に出す -->
+    <div class="layer-switch" role="group" aria-label="地図の表示">
+      <button [class.active]="layerMode === 'markers'" [attr.aria-pressed]="layerMode === 'markers'"
+        (click)="setLayerMode('markers')">
+        <mat-icon>place</mat-icon><span>ピン</span>
+      </button>
+      <button [class.active]="layerMode === 'heat'" [attr.aria-pressed]="layerMode === 'heat'"
+        (click)="setLayerMode('heat')">
+        <mat-icon>local_fire_department</mat-icon><span>ヒートマップ</span>
+      </button>
+      <button [class.active]="layerMode === 'territory'" [attr.aria-pressed]="layerMode === 'territory'"
+        (click)="setLayerMode('territory')">
+        <mat-icon>flag</mat-icon><span>勢力図</span>
+      </button>
+    </div>
+
+    @if (layerMode === 'territory') {
+      <div class="layer-sub" role="group" aria-label="勢力図の単位">
+        <button [class.active]="territoryScope === 'area'" (click)="setTerritoryScope('area')">エリア</button>
+        <button [class.active]="territoryScope === 'prefecture'"
+        (click)="setTerritoryScope('prefecture')">都道府県</button>
+      </div>
+    }
+
+    @if (layerCaption) {
+      <p class="layer-caption">{{ layerCaption }}</p>
+    }
+  </div>
+
+  <!-- 右下の丸ボタン: ランキング・現在地・拡大縮小を1列にまとめる(重ならないように) -->
+  <div class="fab-stack">
+    <button class="map-fab" [class.active]="rightPanelOpen" (click)="toggleRightPanel()"
+      [attr.aria-expanded]="rightPanelOpen" aria-label="ランキング・統計" title="ランキング・統計">
+      <mat-icon>emoji_events</mat-icon>
+    </button>
+    <button class="map-fab locate" (click)="locateMe()" aria-label="現在地へ移動" title="現在地へ移動">
+      <mat-icon>my_location</mat-icon>
+    </button>
+    <!-- 拡大・縮小はパソコンだけ(スマホは指で拡大できるので出さない) -->
+    <div class="zoom-group">
+      <button (click)="zoomIn()" aria-label="拡大" title="拡大"><mat-icon>add</mat-icon></button>
+      <button (click)="zoomOut()" aria-label="縮小" title="縮小"><mat-icon>remove</mat-icon></button>
+    </div>
+  </div>
+
+  <!-- 右パネル: ランキング + 統計 -->
+  @if (rightPanelOpen) {
+    <aside class="panel panel-right">
+      <div class="panel-head">
+        <span>ランキング・統計</span>
+        <button class="collapse-button" (click)="closeRightPanel()" aria-label="閉じる">
+          <mat-icon>close</mat-icon>
+        </button>
+      </div>
+      <nav class="tab-row">
+        <button [class.active]="rightTab === 'ranking'" (click)="rightTab = 'ranking'">エリア</button>
+        <button [class.active]="rightTab === 'clubs'" (click)="rightTab = 'clubs'">クラブ</button>
+        <button [class.active]="rightTab === 'prefectures'" (click)="rightTab = 'prefectures'">都道府県</button>
+      </nav>
+      <!-- 表示範囲内ランキング -->
+      @if (rightTab === 'ranking') {
+        <section class="panel-section">
+          <h3>このエリアのランキング</h3>
+          <p class="hint">地図を動かすと更新されます</p>
+          <ol class="ranking-list">
+            @for (entry of ranking; track entry; let i = $index) {
+              <li (click)="focusClub(entry.clubId)">
+                <span class="rank">{{ i + 1 }}</span>
+                <span class="club-dot" [style.background]="clubColor(entry.clubId)"></span>
+                <span class="club-name">{{ clubName(entry.clubId) }}</span>
+                <span class="count">{{ entry.count }}件</span>
+              </li>
+            }
+          </ol>
+          @if (ranking.length === 0) {
+            <p class="hint">このエリアには投稿がありません</p>
+          }
+        </section>
+      }
+      <!-- クラブ別統計 -->
+      @if (rightTab === 'clubs') {
+        <section class="panel-section">
+          <h3>クラブ別統計</h3>
+          <ul class="club-stats-list">
+            @for (stat of clubStats; track stat) {
+              <li>
+                <div class="club-stat-header" (click)="focusClub(stat.clubId)">
+                  <span class="club-dot" [style.background]="clubColor(stat.clubId)"></span>
+                  <span class="club-name">{{ clubName(stat.clubId) }}</span>
+                  <span class="count">{{ stat.count }}件</span>
                 </div>
-                <mat-form-field appearance="outline" class="filter-field">
-                    <mat-label>国</mat-label>
-                    <mat-select [(ngModel)]="selectedCountryId" (selectionChange)="onCountryChange()">
-                        <mat-option [value]="null">すべて</mat-option>
-                        <mat-option *ngFor="let country of countries" [value]="country.countryId">
-                            {{ country.countryName }}
-                        </mat-option>
-                    </mat-select>
-                </mat-form-field>
-
-                <mat-form-field appearance="outline" class="filter-field">
-                    <mat-label>リーグ</mat-label>
-                    <mat-select [(ngModel)]="selectedLeagueId" (selectionChange)="onLeagueChange()"
-                        [disabled]="!selectedCountryId">
-                        <mat-option [value]="null">すべて</mat-option>
-                        <mat-option *ngFor="let league of filteredLeagues" [value]="league.leagueId">
-                            {{ league.leagueName }}
-                        </mat-option>
-                    </mat-select>
-                </mat-form-field>
-
-                <mat-form-field appearance="outline" class="filter-field">
-                    <mat-label>クラブ</mat-label>
-                    <mat-select [(ngModel)]="selectedClubId" (selectionChange)="onClubChange()"
-                        [disabled]="!selectedLeagueId">
-                        <mat-option [value]="null">すべて</mat-option>
-                        <mat-option *ngFor="let club of filteredClubs" [value]="club.clubId">
-                            {{ club.clubName }}
-                        </mat-option>
-                    </mat-select>
-                </mat-form-field>
-
-                <button mat-stroked-button class="clear-button" (click)="clearFilters()">クリア</button>
-                <p class="hit-count">{{ pins.length }} 件表示中</p>
-            </section>
-        </aside>
-
-        <!-- 表示の切り替え: アプリの主要機能なので、常に地図の上に出す -->
-        <div class="layer-switch" role="group" aria-label="地図の表示">
-            <button [class.active]="layerMode === 'markers'" [attr.aria-pressed]="layerMode === 'markers'"
-                (click)="setLayerMode('markers')">
-                <mat-icon>place</mat-icon><span>ピン</span>
-            </button>
-            <button [class.active]="layerMode === 'heat'" [attr.aria-pressed]="layerMode === 'heat'"
-                (click)="setLayerMode('heat')">
-                <mat-icon>local_fire_department</mat-icon><span>ヒートマップ</span>
-            </button>
-            <button [class.active]="layerMode === 'territory'" [attr.aria-pressed]="layerMode === 'territory'"
-                (click)="setLayerMode('territory')">
-                <mat-icon>flag</mat-icon><span>勢力図</span>
-            </button>
-        </div>
-
-        <div class="layer-sub" *ngIf="layerMode === 'territory'" role="group" aria-label="勢力図の単位">
-            <button [class.active]="territoryScope === 'area'" (click)="setTerritoryScope('area')">エリア</button>
-            <button [class.active]="territoryScope === 'prefecture'"
-                (click)="setTerritoryScope('prefecture')">都道府県</button>
-        </div>
-
-        <p class="layer-caption" *ngIf="layerCaption">{{ layerCaption }}</p>
-    </div>
-
-    <!-- 右下の丸ボタン: ランキング・現在地・拡大縮小を1列にまとめる(重ならないように) -->
-    <div class="fab-stack">
-        <button class="map-fab" [class.active]="rightPanelOpen" (click)="toggleRightPanel()"
-            [attr.aria-expanded]="rightPanelOpen" aria-label="ランキング・統計" title="ランキング・統計">
-            <mat-icon>emoji_events</mat-icon>
-        </button>
-        <button class="map-fab locate" (click)="locateMe()" aria-label="現在地へ移動" title="現在地へ移動">
-            <mat-icon>my_location</mat-icon>
-        </button>
-        <!-- 拡大・縮小はパソコンだけ(スマホは指で拡大できるので出さない) -->
-        <div class="zoom-group">
-            <button (click)="zoomIn()" aria-label="拡大" title="拡大"><mat-icon>add</mat-icon></button>
-            <button (click)="zoomOut()" aria-label="縮小" title="縮小"><mat-icon>remove</mat-icon></button>
-        </div>
-    </div>
-
-    <!-- 右パネル: ランキング + 統計 -->
-    <aside class="panel panel-right" *ngIf="rightPanelOpen">
-        <div class="panel-head">
-            <span>ランキング・統計</span>
-            <button class="collapse-button" (click)="closeRightPanel()" aria-label="閉じる">
-                <mat-icon>close</mat-icon>
-            </button>
-        </div>
-
-        <nav class="tab-row">
-            <button [class.active]="rightTab === 'ranking'" (click)="rightTab = 'ranking'">エリア</button>
-            <button [class.active]="rightTab === 'clubs'" (click)="rightTab = 'clubs'">クラブ</button>
-            <button [class.active]="rightTab === 'prefectures'" (click)="rightTab = 'prefectures'">都道府県</button>
-        </nav>
-
-        <!-- 表示範囲内ランキング -->
-        <section class="panel-section" *ngIf="rightTab === 'ranking'">
-            <h3>このエリアのランキング</h3>
-            <p class="hint">地図を動かすと更新されます</p>
-            <ol class="ranking-list">
-                <li *ngFor="let entry of ranking; let i = index" (click)="focusClub(entry.clubId)">
-                    <span class="rank">{{ i + 1 }}</span>
-                    <span class="club-dot" [style.background]="clubColor(entry.clubId)"></span>
-                    <span class="club-name">{{ clubName(entry.clubId) }}</span>
-                    <span class="count">{{ entry.count }}件</span>
-                </li>
-            </ol>
-            <p *ngIf="ranking.length === 0" class="hint">このエリアには投稿がありません</p>
+                <div class="club-stat-meta">
+                  <span>{{ leagueNameOfClub(stat.clubId) }} / {{ countryNameOfClub(stat.clubId) }}</span>
+                  @if (stat.latestAt) {
+                    <span>最新: {{ stat.latestAt | date: 'yyyy/MM/dd' }}</span>
+                  }
+                </div>
+              </li>
+            }
+          </ul>
         </section>
-
-        <!-- クラブ別統計 -->
-        <section class="panel-section" *ngIf="rightTab === 'clubs'">
-            <h3>クラブ別統計</h3>
-            <ul class="club-stats-list">
-                <li *ngFor="let stat of clubStats">
-                    <div class="club-stat-header" (click)="focusClub(stat.clubId)">
-                        <span class="club-dot" [style.background]="clubColor(stat.clubId)"></span>
-                        <span class="club-name">{{ clubName(stat.clubId) }}</span>
-                        <span class="count">{{ stat.count }}件</span>
-                    </div>
-                    <div class="club-stat-meta">
-                        <span>{{ leagueNameOfClub(stat.clubId) }} / {{ countryNameOfClub(stat.clubId) }}</span>
-                        <span *ngIf="stat.latestAt">最新: {{ stat.latestAt | date: 'yyyy/MM/dd' }}</span>
-                    </div>
-                </li>
-            </ul>
+      }
+      <!-- 都道府県ランキング -->
+      @if (rightTab === 'prefectures') {
+        <section class="panel-section">
+          <h3>都道府県ランキング</h3>
+          <ul class="pref-stats-list">
+            @for (stat of prefectureStats; track stat) {
+              <li>
+                <div class="pref-header">
+                  <span class="pref-name">{{ stat.state }}</span>
+                  <span class="stars">{{ stars(stat.total, maxPrefectureTotal) }}</span>
+                  <span class="count">{{ stat.total }}件</span>
+                </div>
+                @if (stat.clubs.length > 0) {
+                  <div class="pref-top-club">
+                    <span class="club-dot" [style.background]="clubColor(stat.clubs[0].clubId)"></span>
+                    {{ clubName(stat.clubs[0].clubId) }} ({{ stat.clubs[0].count }}件)
+                  </div>
+                }
+              </li>
+            }
+          </ul>
         </section>
-
-        <!-- 都道府県ランキング -->
-        <section class="panel-section" *ngIf="rightTab === 'prefectures'">
-            <h3>都道府県ランキング</h3>
-            <ul class="pref-stats-list">
-                <li *ngFor="let stat of prefectureStats">
-                    <div class="pref-header">
-                        <span class="pref-name">{{ stat.state }}</span>
-                        <span class="stars">{{ stars(stat.total, maxPrefectureTotal) }}</span>
-                        <span class="count">{{ stat.total }}件</span>
-                    </div>
-                    <div class="pref-top-club" *ngIf="stat.clubs.length > 0">
-                        <span class="club-dot" [style.background]="clubColor(stat.clubs[0].clubId)"></span>
-                        {{ clubName(stat.clubs[0].clubId) }} ({{ stat.clubs[0].count }}件)
-                    </div>
-                </li>
-            </ul>
-        </section>
+      }
     </aside>
+  }
 
-    <!-- 投稿詳細パネル -->
-    <app-marker-detail-panel *ngIf="showPanel" [data]="selectedPin" (closed)="closeDetail()"
-        class="marker-panel"></app-marker-detail-panel>
+  <!-- 投稿詳細パネル -->
+  @if (showPanel) {
+    <app-marker-detail-panel [data]="selectedPin" (closed)="closeDetail()"
+    class="marker-panel"></app-marker-detail-panel>
+  }
 
-    <!-- 投稿: ピンが無いときは「ここに投稿」ボタン、置いたあとは操作バー -->
-    <ng-container *ngIf="!showPanel">
-        <button class="post-cta" *ngIf="!draftLatLng" (click)="placeDraftPinAtCenter()">
-            <mat-icon class="post-cta-icon">add_location_alt</mat-icon>
-            <span class="post-cta-text">
-                <b>ここに投稿</b>
-                <small>地図の長押し・右クリックでも置けます</small>
-            </span>
-        </button>
-
-        <div class="post-actions" *ngIf="draftLatLng" role="group" aria-label="投稿する場所の確認">
-            <p class="post-actions-hint">ピンはドラッグで動かせます</p>
-            <button class="post-go" (click)="postAtDraft()">この場所に投稿する</button>
-            <button class="post-cancel" (click)="cancelDraft()" aria-label="取り消す">×</button>
-        </div>
-    </ng-container>
+  <!-- 投稿: ピンが無いときは「ここに投稿」ボタン、置いたあとは操作バー -->
+  @if (!showPanel) {
+    @if (!draftLatLng) {
+      <button class="post-cta" (click)="placeDraftPinAtCenter()">
+        <mat-icon class="post-cta-icon">add_location_alt</mat-icon>
+        <span class="post-cta-text">
+          <b>ここに投稿</b>
+          <small>地図の長押し・右クリックでも置けます</small>
+        </span>
+      </button>
+    }
+    @if (draftLatLng) {
+      <div class="post-actions" role="group" aria-label="投稿する場所の確認">
+        <p class="post-actions-hint">ピンはドラッグで動かせます</p>
+        <button class="post-go" (click)="postAtDraft()">この場所に投稿する</button>
+        <button class="post-cancel" (click)="cancelDraft()" aria-label="取り消す">×</button>
+      </div>
+    }
+  }
 </div>
