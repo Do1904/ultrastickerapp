@@ -2,33 +2,23 @@
     <!-- Leaflet 地図 -->
     <div id="map"></div>
 
-    <!-- 左パネル開くボタン(折りたたみ時) -->
-    <button class="panel-toggle toggle-left" *ngIf="!leftPanelOpen" (click)="openLeftPanel()"
-        aria-label="検索・フィルターを開く">
-        <mat-icon>tune</mat-icon>
-        <span class="panel-toggle-label">検索・フィルター</span>
-    </button>
-
-    <!-- 左パネル: 検索 + フィルター -->
-    <aside class="panel panel-left" *ngIf="leftPanelOpen">
-        <div class="panel-head">
-            <span>検索・フィルター</span>
-            <button class="collapse-button" (click)="closeLeftPanel()" aria-label="折りたたむ">
-                <mat-icon>chevron_left</mat-icon>
-            </button>
-        </div>
-
-        <section class="panel-section">
-            <h3>地域検索</h3>
-            <div class="search-row">
-                <input type="text" class="search-input" placeholder="例: 渋谷 / 大阪 / 京都" [(ngModel)]="searchQuery"
-                    (keyup.enter)="onSearch()" />
-                <button mat-icon-button *ngIf="canClearSearch" (click)="clearSearch()" aria-label="検索をクリア"
+    <!-- 上部: 検索バー(右端にフィルター) + 表示の切り替え -->
+    <div class="top-bar">
+        <div class="search-card">
+            <div class="search-bar">
+                <button class="search-bar-icon" (click)="onSearch()" [disabled]="searching" aria-label="検索">
+                    <mat-icon>search</mat-icon>
+                </button>
+                <input type="text" class="search-input" placeholder="地名で検索(例: 渋谷)" [(ngModel)]="searchQuery"
+                    (keyup.enter)="onSearch()" aria-label="地名で検索" />
+                <button class="search-bar-icon" *ngIf="canClearSearch" (click)="clearSearch()" aria-label="検索をクリア"
                     title="検索をクリア">
                     <mat-icon>close</mat-icon>
                 </button>
-                <button mat-icon-button (click)="onSearch()" [disabled]="searching" aria-label="検索">
-                    <mat-icon>search</mat-icon>
+                <button class="filter-button" [class.active]="leftPanelOpen" (click)="toggleLeftPanel()"
+                    [attr.aria-expanded]="leftPanelOpen" aria-label="フィルター" title="フィルター">
+                    <mat-icon>tune</mat-icon>
+                    <span class="filter-badge" *ngIf="hasActiveFilter"></span>
                 </button>
             </div>
             <ul class="search-results" *ngIf="searchResults.length > 0">
@@ -36,73 +26,101 @@
                     {{ result.displayName }}
                 </li>
             </ul>
-        </section>
+        </div>
 
-        <section class="panel-section">
-            <h3>フィルター</h3>
-            <mat-form-field appearance="outline" class="filter-field">
-                <mat-label>国</mat-label>
-                <mat-select [(ngModel)]="selectedCountryId" (selectionChange)="onCountryChange()">
-                    <mat-option [value]="null">すべて</mat-option>
-                    <mat-option *ngFor="let country of countries" [value]="country.countryId">
-                        {{ country.countryName }}
-                    </mat-option>
-                </mat-select>
-            </mat-form-field>
+        <!-- フィルター(検索バーのボタンで開く) -->
+        <aside class="panel panel-left" *ngIf="leftPanelOpen">
+            <section class="panel-section">
+                <div class="panel-head">
+                    <span>フィルター</span>
+                    <button class="collapse-button" (click)="closeLeftPanel()" aria-label="閉じる">
+                        <mat-icon>close</mat-icon>
+                    </button>
+                </div>
+                <mat-form-field appearance="outline" class="filter-field">
+                    <mat-label>国</mat-label>
+                    <mat-select [(ngModel)]="selectedCountryId" (selectionChange)="onCountryChange()">
+                        <mat-option [value]="null">すべて</mat-option>
+                        <mat-option *ngFor="let country of countries" [value]="country.countryId">
+                            {{ country.countryName }}
+                        </mat-option>
+                    </mat-select>
+                </mat-form-field>
 
-            <mat-form-field appearance="outline" class="filter-field">
-                <mat-label>リーグ</mat-label>
-                <mat-select [(ngModel)]="selectedLeagueId" (selectionChange)="onLeagueChange()"
-                    [disabled]="!selectedCountryId">
-                    <mat-option [value]="null">すべて</mat-option>
-                    <mat-option *ngFor="let league of filteredLeagues" [value]="league.leagueId">
-                        {{ league.leagueName }}
-                    </mat-option>
-                </mat-select>
-            </mat-form-field>
+                <mat-form-field appearance="outline" class="filter-field">
+                    <mat-label>リーグ</mat-label>
+                    <mat-select [(ngModel)]="selectedLeagueId" (selectionChange)="onLeagueChange()"
+                        [disabled]="!selectedCountryId">
+                        <mat-option [value]="null">すべて</mat-option>
+                        <mat-option *ngFor="let league of filteredLeagues" [value]="league.leagueId">
+                            {{ league.leagueName }}
+                        </mat-option>
+                    </mat-select>
+                </mat-form-field>
 
-            <mat-form-field appearance="outline" class="filter-field">
-                <mat-label>クラブ</mat-label>
-                <mat-select [(ngModel)]="selectedClubId" (selectionChange)="onClubChange()"
-                    [disabled]="!selectedLeagueId">
-                    <mat-option [value]="null">すべて</mat-option>
-                    <mat-option *ngFor="let club of filteredClubs" [value]="club.clubId">
-                        {{ club.clubName }}
-                    </mat-option>
-                </mat-select>
-            </mat-form-field>
+                <mat-form-field appearance="outline" class="filter-field">
+                    <mat-label>クラブ</mat-label>
+                    <mat-select [(ngModel)]="selectedClubId" (selectionChange)="onClubChange()"
+                        [disabled]="!selectedLeagueId">
+                        <mat-option [value]="null">すべて</mat-option>
+                        <mat-option *ngFor="let club of filteredClubs" [value]="club.clubId">
+                            {{ club.clubName }}
+                        </mat-option>
+                    </mat-select>
+                </mat-form-field>
 
-            <button mat-stroked-button class="clear-button" (click)="clearFilters()">クリア</button>
-            <p class="hit-count">{{ pins.length }} 件表示中</p>
-        </section>
+                <button mat-stroked-button class="clear-button" (click)="clearFilters()">クリア</button>
+                <p class="hit-count">{{ pins.length }} 件表示中</p>
+            </section>
+        </aside>
 
-        <section class="panel-section">
-            <h3>表示レイヤー</h3>
-            <div class="layer-buttons">
-                <button [class.active]="layerMode === 'markers'" (click)="setLayerMode('markers')">マーカー</button>
-                <button [class.active]="layerMode === 'heat'" (click)="setLayerMode('heat')">ヒートマップ</button>
-                <button [class.active]="layerMode === 'territory'" (click)="setLayerMode('territory')">勢力図</button>
-            </div>
-            <label class="pref-toggle">
-                <input type="checkbox" [checked]="showPrefectures" (change)="togglePrefectureLayer()" />
-                都道府県勢力図
-            </label>
-        </section>
-    </aside>
+        <!-- 表示の切り替え: アプリの主要機能なので、常に地図の上に出す -->
+        <div class="layer-switch" role="group" aria-label="地図の表示">
+            <button [class.active]="layerMode === 'markers'" [attr.aria-pressed]="layerMode === 'markers'"
+                (click)="setLayerMode('markers')">
+                <mat-icon>place</mat-icon><span>ピン</span>
+            </button>
+            <button [class.active]="layerMode === 'heat'" [attr.aria-pressed]="layerMode === 'heat'"
+                (click)="setLayerMode('heat')">
+                <mat-icon>local_fire_department</mat-icon><span>ヒートマップ</span>
+            </button>
+            <button [class.active]="layerMode === 'territory'" [attr.aria-pressed]="layerMode === 'territory'"
+                (click)="setLayerMode('territory')">
+                <mat-icon>flag</mat-icon><span>勢力図</span>
+            </button>
+        </div>
 
-    <!-- 右パネル開くボタン(折りたたみ時) -->
-    <button class="panel-toggle toggle-right" *ngIf="!rightPanelOpen" (click)="openRightPanel()"
-        aria-label="ランキング・統計を開く">
-        <span class="panel-toggle-label">ランキング</span>
-        <mat-icon>insights</mat-icon>
-    </button>
+        <div class="layer-sub" *ngIf="layerMode === 'territory'" role="group" aria-label="勢力図の単位">
+            <button [class.active]="territoryScope === 'area'" (click)="setTerritoryScope('area')">エリア</button>
+            <button [class.active]="territoryScope === 'prefecture'"
+                (click)="setTerritoryScope('prefecture')">都道府県</button>
+        </div>
+
+        <p class="layer-caption" *ngIf="layerCaption">{{ layerCaption }}</p>
+    </div>
+
+    <!-- 右下の丸ボタン: ランキング・現在地・拡大縮小を1列にまとめる(重ならないように) -->
+    <div class="fab-stack">
+        <button class="map-fab" [class.active]="rightPanelOpen" (click)="toggleRightPanel()"
+            [attr.aria-expanded]="rightPanelOpen" aria-label="ランキング・統計" title="ランキング・統計">
+            <mat-icon>emoji_events</mat-icon>
+        </button>
+        <button class="map-fab locate" (click)="locateMe()" aria-label="現在地へ移動" title="現在地へ移動">
+            <mat-icon>my_location</mat-icon>
+        </button>
+        <!-- 拡大・縮小はパソコンだけ(スマホは指で拡大できるので出さない) -->
+        <div class="zoom-group">
+            <button (click)="zoomIn()" aria-label="拡大" title="拡大"><mat-icon>add</mat-icon></button>
+            <button (click)="zoomOut()" aria-label="縮小" title="縮小"><mat-icon>remove</mat-icon></button>
+        </div>
+    </div>
 
     <!-- 右パネル: ランキング + 統計 -->
     <aside class="panel panel-right" *ngIf="rightPanelOpen">
         <div class="panel-head">
             <span>ランキング・統計</span>
-            <button class="collapse-button" (click)="closeRightPanel()" aria-label="折りたたむ">
-                <mat-icon>chevron_right</mat-icon>
+            <button class="collapse-button" (click)="closeRightPanel()" aria-label="閉じる">
+                <mat-icon>close</mat-icon>
             </button>
         </div>
 
@@ -163,11 +181,6 @@
             </ul>
         </section>
     </aside>
-
-    <!-- 現在地ボタン -->
-    <button class="locate-button" (click)="locateMe()" aria-label="現在地へ移動" title="現在地へ移動">
-        <mat-icon>my_location</mat-icon>
-    </button>
 
     <!-- 投稿詳細パネル -->
     <app-marker-detail-panel *ngIf="showPanel" [data]="selectedPin" (closed)="closeDetail()"

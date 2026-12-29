@@ -36,6 +36,7 @@ import { Club, League } from '../../model/football';
 import { addBaseLayers, ZOOM_RANGE } from '../../util/base-layers';
 
 type LayerMode = 'markers' | 'heat' | 'territory';
+type TerritoryScope = 'area' | 'prefecture';
 
 /** 日本全体が収まる初期表示 */
 const JAPAN_CENTER: [number, number] = [36.5, 137.0];
@@ -75,7 +76,13 @@ export class MapComponent implements AfterViewInit, OnDestroy {
   public showPanel = false;
 
   public layerMode: LayerMode = 'markers';
-  public showPrefectures = false;
+  /** 勢力図の単位。以前の「都道府県勢力図」チェックは、勢力図の中の切り替えにまとめた */
+  public territoryScope: TerritoryScope = 'area';
+
+  /** フィルターがかかっているか(フィルターボタンに印を付ける) */
+  get hasActiveFilter(): boolean {
+    return this.selectedCountryId !== null;
+  }
 
   // ---- パネル開閉 ----
   // 地図を広く見せるため、最初は両方閉じる。
@@ -114,6 +121,18 @@ export class MapComponent implements AfterViewInit, OnDestroy {
   closeRightPanel(): void {
     this.rightPanelOpen = false;
     this.savePanelState();
+  }
+
+  /** 検索バー右端のフィルターボタン */
+  toggleLeftPanel(): void {
+    if (this.leftPanelOpen) this.closeLeftPanel();
+    else this.openLeftPanel();
+  }
+
+  /** 右下のランキングボタン */
+  toggleRightPanel(): void {
+    if (this.rightPanelOpen) this.closeRightPanel();
+    else this.openRightPanel();
   }
 
   private static readonly PANEL_STATE_KEY = 'fsmj.mapPanels';
@@ -206,7 +225,8 @@ export class MapComponent implements AfterViewInit, OnDestroy {
     // 右側はパネル・現在地ボタン・ズームで埋まっているので、背景の切り替えは左下に置く
     await addBaseLayers(L, this.map, { initial: 'positron', switcher: 'bottomleft' });
 
-    new L.Control.Zoom({ position: 'bottomright' }).addTo(this.map);
+    // 拡大・縮小ボタンは Leaflet 標準のものを使わず、右下の丸ボタンの列に自前で置く
+    // (標準のものは位置を細かく決められず、他のボタンと重なっていたため)
 
     // 何もない場所のクリック: 開いている詳細パネルを閉じるだけ。
     // (以前は新規投稿パネルを開いていたが、地図を触るたびに開いて邪魔だったため廃止)
@@ -566,6 +586,14 @@ export class MapComponent implements AfterViewInit, OnDestroy {
     }
   }
 
+  zoomIn(): void {
+    this.map?.zoomIn();
+  }
+
+  zoomOut(): void {
+    this.map?.zoomOut();
+  }
+
   /** 現在地へ移動(モバイルでの街歩き用) */
   async locateMe(): Promise<void> {
     try {
@@ -621,6 +649,7 @@ export class MapComponent implements AfterViewInit, OnDestroy {
 
   async setLayerMode(mode: LayerMode): Promise<void> {
     this.layerMode = mode;
+    this.hideHoverTooltip();
 
     // 一旦すべて外す
     if (this.markerLayer) this.markerLayer.remove();
@@ -629,14 +658,34 @@ export class MapComponent implements AfterViewInit, OnDestroy {
       this.heatLayer = null;
     }
     if (this.territoryLayer) this.territoryLayer.remove();
+    if (this.prefectureLayer) this.prefectureLayer.remove();
 
     if (mode === 'markers') {
       this.renderMarkers();
     } else if (mode === 'heat') {
       await this.renderHeatmap();
     } else if (mode === 'territory') {
-      await this.renderTerritory();
+      if (this.territoryScope === 'prefecture') await this.renderPrefectureLayer();
+      else await this.renderTerritory();
     }
+  }
+
+  /** 勢力図の単位(エリア = 細かいマス目 / 都道府県)を切り替える */
+  async setTerritoryScope(scope: TerritoryScope): Promise<void> {
+    if (this.territoryScope === scope && this.layerMode === 'territory') return;
+    this.territoryScope = scope;
+    await this.setLayerMode('territory');
+  }
+
+  /** 切り替えボタンの下に出す、今の表示の短い説明 */
+  get layerCaption(): string {
+    if (this.layerMode === 'heat') return '投稿が多い場所ほど赤く表示';
+    if (this.layerMode === 'territory') {
+      return this.territoryScope === 'prefecture'
+        ? '各都道府県で一番多いクラブの色'
+        : '各エリアで一番多いクラブの色';
+    }
+    return '';
   }
 
   private async renderHeatmap(): Promise<void> {
@@ -682,17 +731,6 @@ export class MapComponent implements AfterViewInit, OnDestroy {
   }
 
   // ================= 都道府県勢力図 =================
-
-  async togglePrefectureLayer(): Promise<void> {
-    this.showPrefectures = !this.showPrefectures;
-
-    if (!this.showPrefectures) {
-      if (this.prefectureLayer) this.prefectureLayer.remove();
-      return;
-    }
-
-    await this.renderPrefectureLayer();
-  }
 
   private async renderPrefectureLayer(): Promise<void> {
     try {
