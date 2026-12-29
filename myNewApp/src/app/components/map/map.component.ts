@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, OnDestroy } from '@angular/core';
+import { AfterViewInit, Component, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
@@ -55,6 +55,7 @@ const JAPAN_ZOOM = 5;
         MarkerDetailPanelComponent,
     ],
     templateUrl: './map.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './map.component.css'
 })
 export class MapComponent implements AfterViewInit, OnDestroy {

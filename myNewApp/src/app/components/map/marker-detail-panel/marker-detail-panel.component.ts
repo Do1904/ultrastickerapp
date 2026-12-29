@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
 import { Pin } from '../../../model/pin';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
@@ -15,6 +15,7 @@ import { RouterModule } from '@angular/router';
     selector: 'app-marker-detail-panel',
     imports: [CommonModule, RouterModule],
     templateUrl: './marker-detail-panel.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./marker-detail-panel.component.css', '../../../../sticker.css']
 })
 export class MarkerDetailPanelComponent {

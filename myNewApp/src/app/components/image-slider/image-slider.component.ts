@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, OnDestroy, OnInit, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 
 import { isPlatformBrowser } from '@angular/common';
 import { Inject, PLATFORM_ID } from '@angular/core';
@@ -7,6 +7,7 @@ import { Inject, PLATFORM_ID } from '@angular/core';
     selector: 'app-image-slider',
     imports: [],
     templateUrl: './image-slider.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./image-slider.component.css']
 })
 export class ImageSliderComponent implements OnInit, OnDestroy {

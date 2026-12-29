@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { StickerLocationComponent } from '../sticker-location/sticker-location.component';
 
 import { FormsModule } from '@angular/forms';
@@ -10,6 +10,7 @@ import { clubMap } from '../../const/clubMaps';
     selector: 'app-sticker',
     imports: [FormsModule, StickerLocationComponent],
     templateUrl: 'sticker.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './sticker.component.css'
 })
 export class StickerComponent implements OnInit {

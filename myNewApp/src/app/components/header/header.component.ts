@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 
 import { RouterModule, Router } from '@angular/router';
 import { AuthService } from '../../service/auth.service';
@@ -7,6 +7,7 @@ import { AuthService } from '../../service/auth.service';
     selector: 'app-header',
     imports: [RouterModule],
     templateUrl: './header.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./header.component.css']
 })
 export class HeaderComponent {

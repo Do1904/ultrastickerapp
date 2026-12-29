@@ -2,12 +2,12 @@
   <button class="close-button" (click)="close()" aria-label="閉じる">✕</button>
 
   <div id="stickerlink">
-    <a [routerLink]="['/details', data?.id]">
+    <a [routerLink]="['/details', $safeNavigationMigration(data?.id)]">
       <div class="sticker sticker-3">
         <div class="sticker-container">
           <div class="sticker-wrapper">
             <div class="sticker-clip">
-              <div class="sticker-front"><img class="listing-photo" [src]="data?.sticker"
+              <div class="sticker-front"><img class="listing-photo" [src]="$safeNavigationMigration(data?.sticker)"
                 alt="Sticker photo of {{ data?.club?.clubName }}" (error)="onImgError($event)">
               </div>
               <div class="sticker-back"
@@ -27,7 +27,7 @@
         <p class="detail-address">📍 {{ data?.addressText }}</p>
       }
       @if (data?.createdAt) {
-        <p class="detail-meta">投稿日時: {{ data?.createdAt | date: 'yyyy/MM/dd HH:mm' }}</p>
+        <p class="detail-meta">投稿日時: {{ $safeNavigationMigration(data?.createdAt) | date: 'yyyy/MM/dd HH:mm' }}</p>
       }
       @if (data?.postedBy) {
         <p class="detail-meta">投稿者: {{ data?.postedBy }}</p>
@@ -37,6 +37,6 @@
       }
     </div>
 
-    <a [routerLink]="['/details', data?.id]" class="detail-link">詳細ページへ →</a>
+    <a [routerLink]="['/details', $safeNavigationMigration(data?.id)]" class="detail-link">詳細ページへ →</a>
   </div>
 </div>

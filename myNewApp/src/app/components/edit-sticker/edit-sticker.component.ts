@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -19,6 +19,7 @@ import { ActivatedRoute } from '@angular/router';
         MatIconModule,
         FormsModule],
     templateUrl: './edit-sticker.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './edit-sticker.component.css'
 })
 export class EditStickerComponent implements OnInit {

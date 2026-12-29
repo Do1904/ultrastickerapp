@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, inject } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
@@ -27,6 +27,7 @@ import type * as Leaflet from 'leaflet';
         RouterModule,
     ],
     templateUrl: 'details.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./details.component.css', '../../../sticker.css']
 })
 

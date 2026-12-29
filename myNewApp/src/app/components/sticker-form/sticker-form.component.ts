@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, OnDestroy, inject } from '@angular/core';
+import { AfterViewInit, Component, OnDestroy, inject, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -40,6 +40,7 @@ interface DraftView {
         MatIconModule,
     ],
     templateUrl: 'sticker-form.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './sticker-form.component.css'
 })
 export class StickerFormComponent implements AfterViewInit, OnDestroy {
